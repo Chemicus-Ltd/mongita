@@ -6,7 +6,6 @@ import pymongo
 sys.path.append(os.getcwd().split('/tests')[0])
 
 import mongita
-from mongita.test.test_mongita import remove_test_dir, TEST_DIR
 
 _OriginalMongoClient = pymongo.MongoClient
 
