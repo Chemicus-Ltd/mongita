@@ -18,6 +18,7 @@ def empty_pymongo():
 
 def test_sync_basic(empty_pymongo, monkeypatch, tmpdir):
     db_name = empty_pymongo
+    tmpdir = str(tmpdir)
     with pytest.raises(AssertionError):
         mongitasync('mongita', 'mongodb', [])
 
