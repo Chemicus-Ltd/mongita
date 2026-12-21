@@ -1,5 +1,6 @@
 import pymongo
 import pytest
+import copy
 
 from mongita import MongitaClientDisk, mongitasync
 from mongita.test.util import TEST_DOCS, empty_database, single_database, multi_database, get_client, mongita_test_dir
@@ -16,13 +17,14 @@ def empty_pymongo():
     pymongo.MongoClient().drop_database(db_name)
 
 
-def test_sync_basic(empty_pymongo, monkeypatch, tmpdir):
+@pytest.mark.parametrize('empty_database', [MongitaClientDisk], indirect=True)
+def test_sync_basic(empty_pymongo, empty_database, monkeypatch, tmpdir):
     db_name = empty_pymongo
     tmpdir = str(tmpdir)
     with pytest.raises(AssertionError):
         mongitasync('mongita', 'mongodb', [])
 
-    mongita_client, _ = get_client(MongitaClientDisk, tmpdir)
+    mongita_client, _ = empty_database
     mongita_client.mongita_test.snake_hunter.insert_many(TEST_DOCS)
     assert mongita_client[db_name].list_collection_names() == ['snake_hunter']
     assert mongita_client[db_name]['snake_hunter'].count_documents({}) == len(TEST_DOCS)
@@ -62,7 +64,8 @@ def test_sync_basic(empty_pymongo, monkeypatch, tmpdir):
 
     # other direction. Two collections
     mongita_client.drop_database(db_name)
-    mongodb_client.mongita_test.snake_hunter_2.insert_many(TEST_DOCS)
+    # note that the mongo client doesn't isolate documents that we insert...
+    mongodb_client.mongita_test.snake_hunter_2.insert_many(copy.deepcopy(TEST_DOCS))
     mongitasync('mongodb', 'mongita', ['mongita_test.snake_hunter_2',
                                        'mongita_test.snake_hunter_3'],
                 source_uri='mongodb://localhost:27017', destination_uri=tmpdir)
