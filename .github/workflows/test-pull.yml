@@ -48,6 +48,10 @@ jobs:
         sudo apt update
         sudo apt install -y mongodb-org
         sudo systemctl start mongod
+    
+    - name: Setup env
+      run: |
+        echo "PYTHONPATH=./:$PYTHONPATH" >> $GITHUB_ENV
 
     - name: Test with pytest
       run: pytest
