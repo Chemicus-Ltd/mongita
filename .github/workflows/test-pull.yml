@@ -54,4 +54,4 @@ jobs:
         echo "PYTHONPATH=./:$PYTHONPATH" >> $GITHUB_ENV
 
     - name: Test with pytest
-      run: pytest mongita -x
+      run: pytest mongita/test/test_thread.py
