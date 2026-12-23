@@ -834,7 +834,7 @@ class Collection():
         except StopIteration:
             return None
 
-    def __find_one(self, filter, sort, skip):
+    def __find_one(self, filter, sort, skip, shallow=False):
         """
         Given the filter, return a single doc or None.
 
@@ -847,7 +847,7 @@ class Collection():
         if doc_id:
             doc = self._engine.get_doc(self.full_name, doc_id)
             if doc:
-                return copy.deepcopy(doc)
+                return doc if shallow else copy.deepcopy(doc)
 
     def __find_ids(self, filter, sort=None, limit=None, skip=None, metadata=None):
         """
@@ -866,7 +866,7 @@ class Collection():
         """
         # TODO: this method makes no use of index ordering at all,
         # all sorts are applied manually...
-        
+
         filter = filter or {}
         sort = sort or []
 
@@ -941,10 +941,11 @@ class Collection():
         :param limit int|None:
         :param skip int|None:
         :param metadata dict|None:
+        :param shallow bool: If True, documents will not be cloned before being returned.
         :rtype: Generator(list[dict])
         """
         gen = self.__find_ids(filter, sort, limit, skip, metadata=metadata)
-
+    
         if shallow:
             for doc_id in gen:
                 doc = self._engine.get_doc(self.full_name, doc_id)
@@ -955,7 +956,7 @@ class Collection():
                 yield copy.deepcopy(doc)
 
     @support_alert
-    def find_one(self, filter=None, sort=None, skip=None):
+    def find_one(self, filter=None, sort=None, skip=None, shallow=False):
         """
         Return the first matching document.
 
@@ -970,10 +971,10 @@ class Collection():
 
         if sort is not None:
             sort = _validate_sort(sort)
-        return self.__find_one(filter, sort, skip)
+        return self.__find_one(filter, sort, skip, shallow=shallow)
 
     @support_alert
-    def find(self, filter=None, sort=None, limit=None, skip=None):
+    def find(self, filter=None, sort=None, limit=None, skip=None, shallow=False):
         """
         Return a cursor of all matching documents.
 
@@ -981,6 +982,7 @@ class Collection():
         :param sort list[(key, direction)]|None:
         :param limit int|None:
         :param skip int|None:
+        :param shallow bool: If True, documents will not be cloned before being returned.
         :rtype: cursor.Cursor
         """
 
@@ -999,7 +1001,7 @@ class Collection():
             if skip < 0:
                 raise ValueError('Skip must be >=0')
 
-        return Cursor(self.__find, filter, sort, limit, skip)
+        return Cursor(self.__find, filter, sort, limit, skip, shallow = shallow)
 
     def __update_doc(self, doc_id, update):
         """
