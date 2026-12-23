@@ -3,6 +3,7 @@ import copy
 import datetime
 import functools
 import re
+import warnings
 
 import bson
 import sortedcontainers
@@ -863,6 +864,9 @@ class Collection():
         :param metadata dict|None:
         :rtype: Generator(list[str])
         """
+        # TODO: this method makes no use of index ordering at all,
+        # all sorts are applied manually...
+        
         filter = filter or {}
         sort = sort or []
 
@@ -875,8 +879,10 @@ class Collection():
         # If we have index ops, we can use those ids as a starting point.
         # otherwise, we need to get all_ids and filter one-by-one
         if indx_ops:
+            # Careful, _apply_indx_ops returns a set?
             doc_ids = _apply_indx_ops(indx_ops)
         else:
+            # But list_ids returns a list...
             doc_ids = self._engine.list_ids(self._base_location)
         if not doc_ids:
             return
@@ -905,7 +911,8 @@ class Collection():
             return
 
         if skip:
-            doc_ids = doc_ids[skip:]
+            warnings.warn("'skip' specified without 'sort', this query may return documents in an inconsistent order")
+            doc_ids = list(doc_ids)[skip:]
 
         if limit is None:
             for doc_id in doc_ids:
@@ -914,6 +921,7 @@ class Collection():
                     yield doc['_id']
             return
 
+        warnings.warn("'limit' specified without 'sort', this query may return documents in an inconsistent order")
         i = 0
         for doc_id in doc_ids:
             doc = self._engine.get_doc(self.full_name, doc_id)
