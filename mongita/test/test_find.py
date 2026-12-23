@@ -307,6 +307,18 @@ def test_skip(multi_database):
 
 
 @pytest.mark.parametrize('multi_database', CLIENTS, indirect=True)
+@pytest.mark.parametrize('use_idx', [True, False])
+def test_skip_no_sort(multi_database, use_idx):
+    """Test whether we can run a search query that includes a skip but no sort."""
+    client, coll, imr = multi_database
+    if use_idx:
+        coll.create_index('kingdom')
+    # When using an index, mongita makes no guarantee about the returned order at all,
+    # does it even make sense to support skip/limit in this instance?
+    assert len(list(coll.find({'kingdom': 'mammal'}, skip =1, limit =1))) == 1
+
+
+@pytest.mark.parametrize('multi_database', CLIENTS, indirect=True)
 def test_distinct(multi_database):
     client, coll, imr = multi_database
     with pytest.raises(errors.PyMongoError):
