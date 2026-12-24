@@ -1,0 +1,163 @@
+import pytest
+
+from mongita.test.util import TEST_DOCS, CLIENTS, empty_database, single_database, multi_database, mongita_test_dir
+
+
+def find_doc(coll, find_func, query, projection):
+    if find_func == 'find':
+        doc = list(getattr(coll, find_func)(
+            query,
+            projection = projection
+        ))[0]
+
+    else:
+        doc = getattr(coll, find_func)(
+            query,
+            projection = projection
+        )
+
+    return doc
+
+
+@pytest.mark.parametrize('multi_database', CLIENTS, indirect=True)
+@pytest.mark.parametrize('find_func', ['find', 'find_one'])
+def test_inclusive(multi_database, find_func):
+    """"""
+    client, coll, imr = multi_database
+
+    doc = find_doc(
+        coll,
+        find_func,
+        {'name': TEST_DOCS[0]['name']},
+        # What would we like back from the DB?
+        {'name': 1, 'attrs': 1}
+    )
+
+    # Do we get only what we asked for (and _id, which is included by default.)
+    assert set(doc.keys()) == {'_id', 'name', 'attrs'}
+    assert doc['name'] == TEST_DOCS[0]['name']
+
+
+@pytest.mark.parametrize('multi_database', CLIENTS, indirect=True)
+@pytest.mark.parametrize('find_func', ['find', 'find_one'])
+def test_inclusive_no_id(multi_database, find_func):
+    """"""
+    client, coll, imr = multi_database
+
+    doc = find_doc(
+        coll,
+        find_func,
+        {'name': TEST_DOCS[0]['name']},
+        # What would we like back from the DB?
+        {'name': 1, '_id': 0}
+    )
+
+    # Do we get only what we asked for (and _id, which is included by default.)
+    assert set(doc.keys()) == {'_id', 'name'}
+    assert doc['name'] == TEST_DOCS[0]['name']
+
+
+@pytest.mark.parametrize('multi_database', CLIENTS, indirect=True)
+@pytest.mark.parametrize('find_func', ['find', 'find_one'])
+def test_inclusive_id(multi_database, find_func):
+    """"""
+    client, coll, imr = multi_database
+
+    doc = find_doc(
+        coll,
+        find_func,
+        {'name': TEST_DOCS[0]['name']},
+        # What would we like back from the DB?
+        {'_id': 1}
+    )
+
+    # Do we get only what we asked for?
+    assert set(doc.keys()) == {'_id'}
+
+
+@pytest.mark.parametrize('multi_database', CLIENTS, indirect=True)
+@pytest.mark.parametrize('find_func', ['find', 'find_one'])
+def test_inclusive_nest(multi_database, find_func):
+    """"""
+    client, coll, imr = multi_database
+
+    doc = find_doc(
+        coll,
+        find_func,
+        {'name': TEST_DOCS[0]['name']},
+        # What would we like back from the DB?
+        {
+            'name': 1,
+            'attrs': {
+                'species': 1
+            }
+        }
+    )
+
+    # Do we get only what we asked for (and _id, which is included by default.)
+    assert set(doc.keys()) == {'_id', 'name', 'attrs'}
+    assert doc['name'] == TEST_DOCS[0]['name']
+    assert doc['attrs'] != TEST_DOCS[0]['attrs']
+    assert doc['attrs']['species'] == TEST_DOCS[0]['attrs']['species']
+
+
+@pytest.mark.parametrize('multi_database', CLIENTS, indirect=True)
+@pytest.mark.parametrize('find_func', ['find', 'find_one'])
+def test_exclusive(multi_database, find_func):
+    """"""
+    client, coll, imr = multi_database
+
+    doc = find_doc(
+        coll,
+        find_func,
+        {'name': TEST_DOCS[0]['name']},
+        # What would we not like back from the DB?
+        {'kingdom': 0}
+    )
+
+    # Do we get only what we asked for (and _id, which is included by default.)
+    assert set(doc.keys()) == {'_id', *[key for key in TEST_DOCS[0].keys() if key != "kingdom"]}
+
+
+@pytest.mark.parametrize('multi_database', CLIENTS, indirect=True)
+@pytest.mark.parametrize('find_func', ['find', 'find_one'])
+def test_exclusive_id(multi_database, find_func):
+    """"""
+    client, coll, imr = multi_database
+
+    doc = find_doc(
+        coll,
+        find_func,
+        {'name': TEST_DOCS[0]['name']},
+        # What would we like back from the DB?
+        {'_id': 0}
+    )
+
+    # Do we get only what we asked for?
+    assert doc == TEST_DOCS[0]
+
+
+@pytest.mark.parametrize('multi_database', CLIENTS, indirect=True)
+@pytest.mark.parametrize('find_func', ['find', 'find_one'])
+def test_exclusive_nest(multi_database, find_func):
+    """"""
+    client, coll, imr = multi_database
+
+    doc = find_doc(
+        coll,
+        find_func,
+        {'name': TEST_DOCS[0]['name']},
+        # What would we like back from the DB?
+        {
+            'kingdom': 0,
+            'attrs': {
+                'species': 0
+            }
+        }
+    )
+
+    # Do we get only what we asked for (and _id, which is included by default.)
+    assert set(doc.keys()) == {'_id', *[key for key in TEST_DOCS[0].keys() if key != "kingdom"]}
+    assert doc['attrs'] != TEST_DOCS[0]['attrs']
+    assert doc['attrs']['colors'] == TEST_DOCS[0]['attrs']['colors']
+    assert 'species' not in doc['attrs']
