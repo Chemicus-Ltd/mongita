@@ -1,5 +1,6 @@
 from .errors import MongitaNotImplementedError, MongitaError, InvalidOperation
 from .common import ASCENDING, DESCENDING, support_alert
+from .projection import Projection
 
 
 def _validate_sort(key_or_list, direction=None):
@@ -35,7 +36,7 @@ class Cursor():
                      'session', 'where']
     DEPRECATED = ['count', 'max_scan']
 
-    def __init__(self, _find, filter, sort, limit, skip, shallow = False):
+    def __init__(self, _find, filter, sort, limit, skip, *, projection=None, shallow=False):
         self._find = _find
         self._filter = filter
         self._sort = sort or []
@@ -43,6 +44,7 @@ class Cursor():
         self._skip = skip or None
         self._cursor = None
         self._shallow = shallow
+        self._projection = projection
 
     def __getattr__(self, attr):
         if attr in self.DEPRECATED:
@@ -70,6 +72,7 @@ class Cursor():
             return self._cursor
         self._cursor = self._find(filter=self._filter, sort=self._sort,
                                   limit=self._limit, skip=self._skip,
+                                  projection = self._projection, 
                                   shallow=self._shallow)
         return self._cursor
 
