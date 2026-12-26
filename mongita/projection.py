@@ -20,16 +20,17 @@ class Projection:
         # Is this an inclusive or exclusive projection?
         self.projection_type = "exclusive"
         self.include_id = True
-        for key, value in self.deep_iter(projection):
+        for key, deep_key, value in self.deep_iter(self.projection):
             # TODO: Should we allow other non-truthy values?
-            if value != 0:
+            if key != "$slice" and value != 0:
+                # Inclusive.
                 self.projection_type = "inclusive"
 
             elif key != "_id" and self.projection_type == "inclusive":
                 raise MongitaError("Projections cannot contain both inclusive (1) and exclusive (0) operators")
         
-        if "_id" in projection:
-            self.include_id = True if projection['_id'] == 1 else False
+        if "_id" in self.projection:
+            self.include_id = True if self.projection['_id'] == 1 else False
 
 
     def project(self, doc: dict) -> dict:
@@ -56,12 +57,12 @@ class Projection:
         for key in list(doc.keys()):
             if isinstance(doc[key], list) and isinstance(_projection.get(key, None), dict):
                 # A list of dicts (or other things).
-                self._project_inclusive_list(doc[key], _projection =_projection[key])
+                doc[key] = self._project_inclusive_list(doc[key], _projection =_projection[key])
                 continue
                 
             elif isinstance(_projection.get(key, None), dict):
                 # A dict of dicts (or other things).
-                self._project_inclusive(doc.get(key, {}), _projection =_projection[key])
+                doc[key] = self._project_inclusive(doc.get(key, {}), _projection =_projection[key])
                 continue
 
             try:
@@ -82,6 +83,15 @@ class Projection:
 
         This list and docs are modified in place.
         """
+        if '$slice' in _projection:
+            # Slice first for speed advantages
+            _projection = dict(_projection)
+            doc_list = self._project_slice(doc_list, *_projection.pop('$slice'))
+
+        if len(_projection) == 0:
+            # All done.
+            return doc_list
+        
         # Walk backwards so we can shrink as we go.
         for index, item in enumerate(reversed(doc_list)):
             # TODO: Support array slicing etc.
@@ -105,11 +115,11 @@ class Projection:
         for key in _projection.keys():
             if isinstance(doc.get(key, None), list) and isinstance(_projection[key], dict):
                 # A list of dicts (or other things).
-                self._project_exclusive_list(doc[key], _projection =_projection[key])
+                doc[key] = self._project_exclusive_list(doc[key], _projection =_projection[key])
                 continue
                             
             elif isinstance(_projection[key], dict):
-                self._project_exclusive(doc.get(key, {}), _projection = _projection[key])
+                doc[key] = self._project_exclusive(doc.get(key, {}), _projection = _projection[key])
                 continue
 
             try:
@@ -125,15 +135,31 @@ class Projection:
         """
         Apply this projection to a list which optionally contains more docs.
 
-        This list and docs are modified in place.
+        The list and docs are modified in place.
         """
-        # Walk backwards so we can shrink as we go.
-        for index, item in enumerate(reversed(doc_list)):
-            # TODO: Support array slicing etc.
+        if '$slice' in _projection:
+            # Slice first for speed advantages
+            _projection = dict(_projection)
+            doc_list = self._project_slice(doc_list, *_projection.pop('$slice'))
+
+        if len(_projection) == 0:
+            # All done.
+            return doc_list
+        
+        for item in doc_list:
             if isinstance(item, dict):
                 self._project_exclusive(item, _projection = _projection)
 
         return doc_list
+
+
+    def _project_slice(self, doc_list: list, skip: int|None, limit: int|None) -> list:
+        """
+        Apply a slice projection to a list which optionally contains more docs.
+
+        The list is NOT modified in place.
+        """
+        return doc_list[skip:None][:limit]
 
 
     @classmethod
@@ -146,7 +172,8 @@ class Projection:
                 yield from self.deep_iter(doc[key], key)
 
             else:
-                yield (key if not _key else "{}.{}".format(_key, key)), doc[key]
+                yield key, (key if not _key else "{}.{}".format(_key, key)), doc[key]
+
 
     @classmethod
     def unpack_dot_projection(self, projection: dict) -> dict:
@@ -158,13 +185,26 @@ class Projection:
                 projection[left] = projection.get(left, {})
                 projection[left][right] = value
                 value = projection[left]
+                del projection[key]
 
             if isinstance(value, dict):
                 self.unpack_dot_projection(value)
 
+            elif key == "$slice":
+                # Process slice.
+                # Each slice is made up of a skip and a limit. The skip is optional.
+                if isinstance(value, list):
+                    skip = value[0]
+                    limit = value[1]
+        
+                elif value > 0:
+                    skip = 0
+                    limit = value
+        
+                else:
+                    skip = value
+                    limit = None
+                projection[key] = (skip, limit)
+
         return projection
-                
-
-
-
-            
+    
