@@ -167,6 +167,59 @@ def test_inclusive_list(multi_database, find_func):
 
 @pytest.mark.parametrize('multi_database', CLIENTS, indirect=True)
 @pytest.mark.parametrize('find_func', ['find', 'find_one'])
+@pytest.mark.parametrize('projection, slice', [
+    [{
+        'name': 1,
+        'attrs.relatives': {
+            '$slice': 1
+        }
+    }, (0,1)],
+    [{
+        'name': 1,
+        'attrs.relatives': {
+            '$slice': -1
+        }
+    }, (-1, None)],
+    [{
+        'name': 1,
+        'attrs.relatives': {
+            '$slice': [0,2]
+        }
+    }, (0,2)],
+    [{
+        'name': 1,
+        'attrs.relatives': {
+            '$slice': [-2,2]
+        }
+    }, (-2, None)],
+    [{
+        'name': 1,
+        'attrs.relatives': {
+            '$slice': [1, 4]
+        }
+    }, (1, 5)],
+], ids = ["first", "last", "first two", "last two", "middle four"])
+def test_inclusive_slice(multi_database, find_func, projection, slice):
+    """"""
+    client, coll, imr = multi_database
+
+    doc = find_doc(
+        coll,
+        find_func,
+        {'name': TEST_DOCS[0]['name']},
+        # What would we like back from the DB?
+        projection
+    )
+
+    assert set(doc.keys()) == {'_id', 'name', 'attrs'}
+    assert doc['name'] == TEST_DOCS[0]['name']
+    assert 'colors' not in doc['attrs']
+    assert doc['attrs']['relatives'] == TEST_DOCS[0]['attrs']['relatives'][slice[0]:slice[1]]
+    assert set(doc['attrs']['relatives'][0].keys()) == {'name', 'family'}
+
+
+@pytest.mark.parametrize('multi_database', CLIENTS, indirect=True)
+@pytest.mark.parametrize('find_func', ['find', 'find_one'])
 def test_exclusive(multi_database, find_func):
     """"""
     client, coll, imr = multi_database
@@ -273,3 +326,60 @@ def test_exclusive_list(multi_database, find_func):
     assert doc['attrs'] != TEST_DOCS[0]['attrs']
     # Doc(s) in list.
     assert 'relatives' not in doc['attrs']
+
+
+@pytest.mark.parametrize('multi_database', CLIENTS, indirect=True)
+@pytest.mark.parametrize('find_func', ['find', 'find_one'])
+@pytest.mark.parametrize('projection, slice', [
+    [{
+        'kingdom': 0,
+        'attrs.relatives': {
+            '$slice': 1
+        }
+    }, (0,1)],
+    [{
+        'kingdom': 0,
+        'attrs.relatives': {
+            '$slice': -1
+        }
+    }, (-1, None)],
+    [{
+        'kingdom': 0,
+        'attrs.relatives': {
+            '$slice': [0,2]
+        }
+    }, (0,2)],
+    [{
+        'kingdom': 0,
+        'attrs.relatives': {
+            '$slice': [-2,2]
+        }
+    }, (-2, None)],
+    [{
+        'kingdom': 0,
+        'attrs.relatives': {
+            '$slice': [1, 4]
+        }
+    }, (1, 5)],
+], ids = ["first", "last", "first two", "last two", "middle four"])
+def test_exclusive_slice(multi_database, find_func, projection, slice):
+    """"""
+    client, coll, imr = multi_database
+
+    doc = find_doc(
+        coll,
+        find_func,
+        {'name': TEST_DOCS[0]['name']},
+        # What would we like back from the DB?
+        projection
+    )
+
+    # Do we get only what we asked for (and _id, which is included by default.)
+    assert set(doc.keys()) == {'_id', *[key for key in TEST_DOCS[0].keys() if key != "kingdom"]}
+    assert doc['name'] == TEST_DOCS[0]['name']
+    assert doc['attrs'] != TEST_DOCS[0]['attrs']
+    # Doc(s) in list.
+    assert set(doc['attrs'].keys()) == {key for key in TEST_DOCS[0]['attrs'].keys()}
+
+    assert doc['attrs']['relatives'] == TEST_DOCS[0]['attrs']['relatives'][slice[0]:slice[1]]
+    assert set(doc['attrs']['relatives'][0].keys()) == {'name', 'family'}

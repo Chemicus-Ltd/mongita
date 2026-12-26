@@ -27,6 +27,11 @@ TEST_DOCS = [
             },
             'relatives': [
                 {'name': 'Indian grey mongoose', 'family': 'Herpestidae'},
+                {'name': 'Egyptian mongoose', 'family': 'Herpestidae'},
+                {'name': 'Common slender mongoose', 'family': 'Herpestidae'},
+                {'name': 'Cape grey mongoose', 'family': 'Herpestidae'},
+                {'name': 'Somalian slender mongoose', 'family': 'Herpestidae'},
+                {'name': 'Angolan slender mongoose', 'family': 'Herpestidae'},
             ]
         }
     },
