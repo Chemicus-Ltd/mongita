@@ -16,7 +16,7 @@ class Projection:
     """Is the _id field to be returned?"""
 
 
-    def __init__(self, projection: dict | Projection):
+    def __init__(self, projection: dict | "Projection"):
         self.projection = projection.projection if isinstance(projection, type(self)) else self.unpack_dot_projection(copy.deepcopy(projection))
 
         # Is this an inclusive or exclusive projection?
