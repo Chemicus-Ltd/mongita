@@ -26,7 +26,7 @@ class Projection:
                 # Inclusive.
                 self.projection_type = "inclusive"
 
-            elif key != "_id" and self.projection_type == "inclusive":
+            elif key not in ["_id", "$slice"] and self.projection_type == "inclusive":
                 raise MongitaError("Projections cannot contain both inclusive (1) and exclusive (0) operators")
         
         if "_id" in self.projection:
