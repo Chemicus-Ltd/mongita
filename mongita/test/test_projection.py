@@ -1,6 +1,8 @@
 import pytest
 
+from mongita.errors import MongitaError
 from mongita.test.util import TEST_DOCS, CLIENTS, empty_database, single_database, multi_database, mongita_test_dir
+
 
 
 def find_doc(coll, find_func, query, projection):
@@ -17,6 +19,22 @@ def find_doc(coll, find_func, query, projection):
         )
 
     return doc
+
+
+@pytest.mark.parametrize('multi_database', CLIENTS, indirect=True)
+@pytest.mark.parametrize('find_func', ['find', 'find_one'])
+def test_no_mixed(multi_database, find_func):
+    """Make sure that we don't allow both inclusive and exclusive statements at the same time."""
+    client, coll, imr = multi_database
+
+    with pytest.raises(MongitaError):
+        doc = find_doc(
+            coll,
+            find_func,
+            {'name': TEST_DOCS[0]['name']},
+            # What would we like back from the DB?
+            {'name': 1, 'attrs': 0}
+        )
 
 
 @pytest.mark.parametrize('multi_database', CLIENTS, indirect=True)
