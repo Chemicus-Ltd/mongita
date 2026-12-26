@@ -220,6 +220,37 @@ def test_inclusive_slice(multi_database, find_func, projection, slice):
 
 @pytest.mark.parametrize('multi_database', CLIENTS, indirect=True)
 @pytest.mark.parametrize('find_func', ['find', 'find_one'])
+def test_inclusive_slice_and_field(multi_database, find_func):
+    """
+    Can we slice from an array and limit the returned fields from embedded docs?
+
+    Note that MongoDB explicitly disallows this in modern versions, but our
+    backend supports it automatically and there's no reason to disallow atm.
+    """
+    client, coll, imr = multi_database
+    
+    doc = find_doc(
+        coll,
+        find_func,
+        {'name': TEST_DOCS[0]['name']},
+        # What would we like back from the DB?
+        {
+            'name': 1,
+            'attrs.relatives': {
+                '$slice': 1,
+                'name': 1
+            }
+        }
+    )
+
+    # Do we get only what we asked for (and _id, which is included by default.)
+    assert set(doc.keys()) == {'_id', 'name', 'attrs'}
+    assert len(doc['attrs']['relatives']) == 1
+    assert set(doc['attrs']['relatives'][0].keys()) == {'name'}
+
+
+@pytest.mark.parametrize('multi_database', CLIENTS, indirect=True)
+@pytest.mark.parametrize('find_func', ['find', 'find_one'])
 def test_exclusive(multi_database, find_func):
     """"""
     client, coll, imr = multi_database
@@ -363,7 +394,9 @@ def test_exclusive_list(multi_database, find_func):
     }, (1, 5)],
 ], ids = ["first", "last", "first two", "last two", "middle four"])
 def test_exclusive_slice(multi_database, find_func, projection, slice):
-    """"""
+    """
+    Can we project with a slice while also ignoring certain fields.
+    """
     client, coll, imr = multi_database
 
     doc = find_doc(
@@ -383,3 +416,34 @@ def test_exclusive_slice(multi_database, find_func, projection, slice):
 
     assert doc['attrs']['relatives'] == TEST_DOCS[0]['attrs']['relatives'][slice[0]:slice[1]]
     assert set(doc['attrs']['relatives'][0].keys()) == {'name', 'family'}
+
+
+@pytest.mark.parametrize('multi_database', CLIENTS, indirect=True)
+@pytest.mark.parametrize('find_func', ['find', 'find_one'])
+def test_exclusive_slice_and_field(multi_database, find_func):
+    """
+    Can we slice from an array and limit the returned fields from embedded docs?
+
+    Note that MongoDB explicitly disallows this in modern versions, but our
+    backend supports it automatically and there's no reason to disallow atm.
+    """
+    client, coll, imr = multi_database
+    
+    doc = find_doc(
+        coll,
+        find_func,
+        {'name': TEST_DOCS[0]['name']},
+        # What would we like back from the DB?
+        {
+            'kingdom': 0,
+            'attrs.relatives': {
+                '$slice': 1,
+                'name': 0
+            }
+        }
+    )
+
+    # Do we get only what we asked for (and _id, which is included by default.)
+    assert set(doc.keys()) == {'_id', *[key for key in TEST_DOCS[0].keys() if key != "kingdom"]}
+    assert len(doc['attrs']['relatives']) == 1
+    assert set(doc['attrs']['relatives'][0].keys()) == {'family'}
