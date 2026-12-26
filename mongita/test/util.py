@@ -19,7 +19,15 @@ TEST_DOCS = [
         'continents': ['AF'],
         'attrs': {
             'colors': ['brown'],
-            'species': 'Suricata suricatta'
+            'species': 'Suricata suricatta',
+            'dimensions': {
+                'height': 0.2,
+                'width': 0.09,
+                'length': 0.25
+            },
+            'relatives': [
+                {'name': 'Indian grey mongoose', 'family': 'Herpestidae'},
+            ]
         }
     },
     {

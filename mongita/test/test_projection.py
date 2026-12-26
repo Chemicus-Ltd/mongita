@@ -95,7 +95,52 @@ def test_inclusive_id(multi_database, find_func):
 
 @pytest.mark.parametrize('multi_database', CLIENTS, indirect=True)
 @pytest.mark.parametrize('find_func', ['find', 'find_one'])
-def test_inclusive_nest(multi_database, find_func):
+@pytest.mark.parametrize('projection', [
+    {
+        'name': 1,
+        'attrs': {
+            'species': 1,
+            'dimensions.height': 1,
+            'relatives': {
+                'family': 1
+            }
+        },
+    },
+    {
+        'name': 1,
+        'attrs.species': 1,
+        'attrs.dimensions': {
+            'height': 1
+        },
+        'attrs.relatives.family': 1
+    }
+], ids = ["nested", "dot"])
+def test_inclusive_nest(multi_database, find_func, projection):
+    """"""
+    client, coll, imr = multi_database
+
+    doc = find_doc(
+        coll,
+        find_func,
+        {'name': TEST_DOCS[0]['name']},
+        # What would we like back from the DB?
+        projection
+    )
+
+    # Do we get only what we asked for (and _id, which is included by default.)
+    assert set(doc.keys()) == {'_id', 'name', 'attrs'}
+    assert doc['name'] == TEST_DOCS[0]['name']
+    assert doc['attrs'] != TEST_DOCS[0]['attrs']
+    assert doc['attrs']['species'] == TEST_DOCS[0]['attrs']['species']
+    assert doc['attrs']['dimensions']['height'] == TEST_DOCS[0]['attrs']['dimensions']['height']
+    # Doc(s) in list.
+    assert len(doc['attrs']['relatives']) == len(TEST_DOCS[0]['attrs']['relatives'])
+    assert set(doc['attrs']['relatives'][0].keys()) == {'family'}
+
+
+@pytest.mark.parametrize('multi_database', CLIENTS, indirect=True)
+@pytest.mark.parametrize('find_func', ['find', 'find_one'])
+def test_inclusive_list(multi_database, find_func):
     """"""
     client, coll, imr = multi_database
 
@@ -107,7 +152,7 @@ def test_inclusive_nest(multi_database, find_func):
         {
             'name': 1,
             'attrs': {
-                'species': 1
+                'relatives': 1
             }
         }
     )
@@ -116,7 +161,8 @@ def test_inclusive_nest(multi_database, find_func):
     assert set(doc.keys()) == {'_id', 'name', 'attrs'}
     assert doc['name'] == TEST_DOCS[0]['name']
     assert doc['attrs'] != TEST_DOCS[0]['attrs']
-    assert doc['attrs']['species'] == TEST_DOCS[0]['attrs']['species']
+    # Doc(s) in list.
+    assert doc['attrs']['relatives'] == TEST_DOCS[0]['attrs']['relatives']
 
 
 @pytest.mark.parametrize('multi_database', CLIENTS, indirect=True)
@@ -157,7 +203,54 @@ def test_exclusive_id(multi_database, find_func):
 
 @pytest.mark.parametrize('multi_database', CLIENTS, indirect=True)
 @pytest.mark.parametrize('find_func', ['find', 'find_one'])
-def test_exclusive_nest(multi_database, find_func):
+@pytest.mark.parametrize('projection', [
+    {
+        'kingdom': 0,
+        'attrs': {
+            'species': 0,
+            'dimensions.height': 0,
+            'relatives':{
+                'name': 0
+            }
+        }
+    },
+    {
+        'kingdom': 0,
+        'attrs.species': 0,
+        'attrs.dimensions': {
+            'height': 0
+        },
+        'attrs.relatives.name': 0
+    }
+], ids = ["nested", "dot"])
+def test_exclusive_nest(multi_database, find_func, projection):
+    """"""
+    client, coll, imr = multi_database
+
+    doc = find_doc(
+        coll,
+        find_func,
+        {'name': TEST_DOCS[0]['name']},
+        projection
+    )
+
+    # Do we get only what we asked for (and _id, which is included by default.)
+    assert set(doc.keys()) == {'_id', *[key for key in TEST_DOCS[0].keys() if key != "kingdom"]}
+    assert doc['attrs'] != TEST_DOCS[0]['attrs']
+    assert doc['attrs']['colors'] == TEST_DOCS[0]['attrs']['colors']
+    assert 'species' not in doc['attrs']
+    # Nested dict.
+    assert 'height' not in doc['attrs']['dimensions']
+    assert 'length' in doc['attrs']['dimensions']
+    assert 'width' in doc['attrs']['dimensions']
+    # Doc(s) in list.
+    assert len(doc['attrs']['relatives']) == len(TEST_DOCS[0]['attrs']['relatives'])
+    assert set(doc['attrs']['relatives'][0].keys()) == {*[key for key in TEST_DOCS[0]['attrs']['relatives'][0].keys() if key != "name"]}
+
+
+@pytest.mark.parametrize('multi_database', CLIENTS, indirect=True)
+@pytest.mark.parametrize('find_func', ['find', 'find_one'])
+def test_exclusive_list(multi_database, find_func):
     """"""
     client, coll, imr = multi_database
 
@@ -169,13 +262,14 @@ def test_exclusive_nest(multi_database, find_func):
         {
             'kingdom': 0,
             'attrs': {
-                'species': 0
+                'relatives': 0
             }
         }
     )
 
     # Do we get only what we asked for (and _id, which is included by default.)
     assert set(doc.keys()) == {'_id', *[key for key in TEST_DOCS[0].keys() if key != "kingdom"]}
+    assert doc['name'] == TEST_DOCS[0]['name']
     assert doc['attrs'] != TEST_DOCS[0]['attrs']
-    assert doc['attrs']['colors'] == TEST_DOCS[0]['attrs']['colors']
-    assert 'species' not in doc['attrs']
+    # Doc(s) in list.
+    assert 'relatives' not in doc['attrs']
