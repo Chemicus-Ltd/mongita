@@ -1,6 +1,7 @@
-from pymongo import helpers_shared
-from typing import Literal
+from typing import Literal, Generator
+import copy
 
+from .errors import MongitaError
 
 class Projection:
     """A class that only returns certain fields from a dict"""
@@ -14,7 +15,7 @@ class Projection:
 
 
     def __init__(self, projection: dict | Projection):
-        self.projection = projection.projection if isinstance(projection, type(self)) else helpers_shared._fields_list_to_dict(projection, "projection")
+        self.projection = projection.projection if isinstance(projection, type(self)) else self.unpack_dot_projection(copy.deepcopy(projection))
 
         # Is this an inclusive or exclusive projection?
         self.projection_type = "exclusive"
@@ -23,7 +24,9 @@ class Projection:
             # TODO: Should we allow other non-truthy values?
             if value != 0:
                 self.projection_type = "inclusive"
-                break
+
+            elif key != "_id" and self.projection_type == "inclusive":
+                raise MongitaError("Projections cannot contain both inclusive (1) and exclusive (0) operators")
         
         if "_id" in projection:
             self.include_id = True if projection['_id'] == 1 else False
@@ -98,6 +101,23 @@ class Projection:
 
             else:
                 yield (key if not _key else "{}.{}".format(_key, key)), doc[key]
+
+    @classmethod
+    def unpack_dot_projection(self, projection: dict) -> dict:
+        """
+        """
+        for key, value in list(projection.items()):
+            if "." in key:
+                left, right = key.split(".", 1)
+                projection[left] = projection.get(left, {})
+                projection[left][right] = value
+                value = projection[left]
+
+            if isinstance(value, dict):
+                self.unpack_dot_projection(value)
+
+        return projection
+                
 
 
 
