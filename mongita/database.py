@@ -7,7 +7,7 @@ from .errors import MongitaNotImplementedError, InvalidName
 
 
 class Database():
-    UNIMPLEMENTED = ['aggregate', 'codec_options', 'command', 'create_collection', 'dereference', 'get_collection', 'next', 'profiling_info', 'profiling_level', 'read_concern', 'read_preference', 'set_profiling_level', 'validate_collection', 'watch', 'with_options', 'write_concern']
+    UNIMPLEMENTED = ['aggregate', 'codec_options', 'command', 'dereference', 'get_collection', 'next', 'profiling_info', 'profiling_level', 'read_concern', 'read_preference', 'set_profiling_level', 'validate_collection', 'watch', 'with_options', 'write_concern']
     DEPRECATED = ['add_son_manipulator', 'add_user', 'authenticate', 'collection_names', 'current_op', 'error', 'eval', 'incoming_copying_manipulators', 'incoming_manipulators', 'last_status', 'logout', 'outgoing_copying_manipulators', 'outgoing_manipulators', 'previous_error', 'remove_user', 'reset_error_history', 'system_js', 'SystemJS']
 
     def __init__(self, db_name, client):
@@ -59,6 +59,11 @@ class Database():
         })
         assert self._engine.put_metadata(self._base_location, metadata)
         self.client.__create(self.name)
+
+    @support_alert
+    def create_collection(self, name: str, options: dict = None):
+        """
+        """
 
     @support_alert
     def list_collection_names(self):
