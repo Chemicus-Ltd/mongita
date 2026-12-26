@@ -2,15 +2,6 @@ from pymongo import helpers_shared
 from typing import Literal
 
 
-def deep_iter(doc, _key = None):
-    for key in doc:
-        if isinstance(doc[key], dict):
-            yield from deep_iter(doc[key], key)
-
-        else:
-            yield (key if not _key else "{}.{}".format(_key, key)), doc[key]
-
-
 class Projection:
     """A class that only returns certain fields from a dict"""
 
@@ -28,7 +19,7 @@ class Projection:
         # Is this an inclusive or exclusive projection?
         self.projection_type = "exclusive"
         self.include_id = True
-        for key, value in deep_iter(projection):
+        for key, value in self.deep_iter(projection):
             # TODO: Should we allow other non-truthy values?
             if value != 0:
                 self.projection_type = "inclusive"
@@ -94,4 +85,20 @@ class Projection:
                 pass
 
         return doc
+
+
+    @classmethod
+    def deep_iter(self, doc, _key = None) -> Generator[tuple[str, dict]]:
+        """
+        Recursively iterate through all the nested keys of a dict
+        """
+        for key in doc:
+            if isinstance(doc[key], dict):
+                yield from self.deep_iter(doc[key], key)
+
+            else:
+                yield (key if not _key else "{}.{}".format(_key, key)), doc[key]
+
+
+
             
