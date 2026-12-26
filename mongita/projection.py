@@ -1,4 +1,4 @@
-from typing import Literal, Generator
+from typing import Literal, Iterator, Union
 import copy
 
 from .errors import MongitaError, MongitaNotImplementedError
@@ -16,7 +16,7 @@ class Projection:
     """Is the _id field to be returned?"""
 
 
-    def __init__(self, projection: dict | "Projection"):
+    def __init__(self, projection: Union[dict ,"Projection"]):
         self.projection = projection.projection if isinstance(projection, type(self)) else self.unpack_dot_projection(copy.deepcopy(projection))
 
         # Is this an inclusive or exclusive projection?
@@ -162,7 +162,7 @@ class Projection:
         return doc_list
 
 
-    def _project_slice(self, doc_list: list, skip: int|None, limit: int|None) -> list:
+    def _project_slice(self, doc_list: list, skip: Union[int,None], limit: Union[int,None]) -> list:
         """
         Apply a slice projection to a list which optionally contains more docs.
 
@@ -172,7 +172,7 @@ class Projection:
 
 
     @classmethod
-    def deep_iter(self, doc, _key = None, _deepkey = None) -> Generator[tuple[str, list[str], dict]]:
+    def deep_iter(self, doc, _key = None, _deepkey = None) -> Iterator[tuple[str, list[str], dict]]:
         """
         Recursively iterate through all the nested keys of a dict
         """
