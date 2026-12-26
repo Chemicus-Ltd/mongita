@@ -163,16 +163,16 @@ class Projection:
 
 
     @classmethod
-    def deep_iter(self, doc, _key = None) -> Generator[tuple[str, dict]]:
+    def deep_iter(self, doc, _key = None, _deepkey = None) -> Generator[tuple[str, list[str], dict]]:
         """
         Recursively iterate through all the nested keys of a dict
         """
         for key in doc:
-            if isinstance(doc[key], dict):
-                yield from self.deep_iter(doc[key], key)
+            deepkey = [key] if not _deepkey else [*_deepkey, key]
+            yield key, deepkey, doc[key]
 
-            else:
-                yield key, (key if not _key else "{}.{}".format(_key, key)), doc[key]
+            if isinstance(doc[key], dict):
+                yield from self.deep_iter(doc[key], key, deepkey)
 
 
     @classmethod
