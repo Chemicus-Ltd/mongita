@@ -4,6 +4,8 @@ import datetime
 import functools
 import re
 import warnings
+from typing import Union, Literal
+from typing_extensions import TypedDict
 
 import bson
 import sortedcontainers
@@ -17,14 +19,39 @@ from .results import InsertOneResult, InsertManyResult, DeleteResult, UpdateResu
 from .write_concern import WriteConcern
 
 
+class Collection_metadata(TypedDict):
+    """"""
+    indexes: dict
+    "Indices of this collection."
+    _id: str
+    "Unique ID of this collection."
+    class Options(TypedDict):
+        class Compression(TypedDict):
+            index: Union[Literal['zlib'],None]
+            "Compression for all indexes. We may offer per-index compression in the future."
+            block: Union[Literal['zlib'],None]
+            "Compression for the main DB engine."
+
+        compression: Compression
+        "Compression options."
+
+    options: Options
+    "Options specific to this collection."
+
+
+
 _SUPPORTED_FILTER_OPERATORS = ('$in', '$eq', '$gt', '$gte', '$lt', '$lte', '$ne', '$nin')
 _SUPPORTED_UPDATE_OPERATORS = ('$set', '$inc', '$push')
-_DEFAULT_METADATA = {
-    'options': {},
+_DEFAULT_METADATA: Collection_metadata = {
+    'options': {
+        'compression': {
+            'index': None,
+            'block': None
+        }
+    },
     'indexes': {},
     '_id': str(bson.ObjectId()),
 }
-
 
 # FROM docs.mongodb.com/manual/reference/bson-type-comparison-order/#comparison-sort-order
 SORT_ORDER = {
@@ -692,7 +719,7 @@ class Collection():
                           write_concern=write_concern,
                           read_concern=read_concern)
 
-    def __create(self):
+    def __create(self, options = None):
         """
         MongoDB doesn't require you to explicitly create collections. They
         are created when first accessed. This creates the collection and is
