@@ -3,6 +3,7 @@ import copy
 import datetime
 import functools
 import re
+import warnings
 
 import bson
 import sortedcontainers
@@ -14,6 +15,7 @@ from .errors import (MongitaError, MongitaNotImplementedError, DuplicateKeyError
 from .read_concern import ReadConcern
 from .results import InsertOneResult, InsertManyResult, DeleteResult, UpdateResult
 from .write_concern import WriteConcern
+from .projection import Projection
 
 
 _SUPPORTED_FILTER_OPERATORS = ('$in', '$eq', '$gt', '$gte', '$lt', '$lte', '$ne', '$nin')
@@ -833,7 +835,7 @@ class Collection():
         except StopIteration:
             return None
 
-    def __find_one(self, filter, sort, skip):
+    def __find_one(self, filter, sort, skip, *, projection=None, shallow=False):
         """
         Given the filter, return a single doc or None.
 
@@ -843,10 +845,22 @@ class Collection():
         :rtype: dict|None
         """
         doc_id = self.__find_one_id(filter, sort, skip)
-        if doc_id:
-            doc = self._engine.get_doc(self.full_name, doc_id)
-            if doc:
-                return copy.deepcopy(doc)
+        if not doc_id:
+            return None
+        
+        doc = self._engine.get_doc(self.full_name, doc_id)
+        if not doc:
+            return None
+
+        if projection or not shallow:
+            # Create a clone if we're using a projection map, or
+            # if we've been explicitly asked to.
+            doc = copy.deepcopy(doc)
+
+        if projection:
+            doc = Projection(projection).project(doc)
+
+        return doc
 
     def __find_ids(self, filter, sort=None, limit=None, skip=None, metadata=None):
         """
@@ -863,6 +877,9 @@ class Collection():
         :param metadata dict|None:
         :rtype: Generator(list[str])
         """
+        # TODO: this method makes no use of index ordering at all,
+        # all sorts are applied manually...
+
         filter = filter or {}
         sort = sort or []
 
@@ -875,8 +892,10 @@ class Collection():
         # If we have index ops, we can use those ids as a starting point.
         # otherwise, we need to get all_ids and filter one-by-one
         if indx_ops:
+            # Careful, _apply_indx_ops returns a set?
             doc_ids = _apply_indx_ops(indx_ops)
         else:
+            # But list_ids returns a list...
             doc_ids = self._engine.list_ids(self._base_location)
         if not doc_ids:
             return
@@ -905,7 +924,8 @@ class Collection():
             return
 
         if skip:
-            doc_ids = doc_ids[skip:]
+            warnings.warn("'skip' specified without 'sort', this query may return documents in an inconsistent order")
+            doc_ids = list(doc_ids)[skip:]
 
         if limit is None:
             for doc_id in doc_ids:
@@ -914,6 +934,7 @@ class Collection():
                     yield doc['_id']
             return
 
+        warnings.warn("'limit' specified without 'sort', this query may return documents in an inconsistent order")
         i = 0
         for doc_id in doc_ids:
             doc = self._engine.get_doc(self.full_name, doc_id)
@@ -923,7 +944,7 @@ class Collection():
                 if i == limit:
                     return
 
-    def __find(self, filter, sort=None, limit=None, skip=None, metadata=None, shallow=False):
+    def __find(self, filter, sort=None, limit=None, skip=None, metadata=None, *, projection=None, shallow=False):
         """
         Given a filter, find all docs that match this filter.
         This method returns a generator.
@@ -933,21 +954,25 @@ class Collection():
         :param limit int|None:
         :param skip int|None:
         :param metadata dict|None:
+        :param shallow bool: If True, documents will not be cloned before being returned.
         :rtype: Generator(list[dict])
         """
         gen = self.__find_ids(filter, sort, limit, skip, metadata=metadata)
 
-        if shallow:
-            for doc_id in gen:
-                doc = self._engine.get_doc(self.full_name, doc_id)
-                yield doc
-        else:
-            for doc_id in gen:
-                doc = self._engine.get_doc(self.full_name, doc_id)
-                yield copy.deepcopy(doc)
+        projection = Projection(projection) if projection else None
+    
+        for doc_id in gen:
+            doc = self._engine.get_doc(self.full_name, doc_id)
+            if projection or not shallow:
+                doc = copy.deepcopy(doc)
+
+            if projection:
+                doc = projection.project(doc)
+            
+            yield doc
 
     @support_alert
-    def find_one(self, filter=None, sort=None, skip=None):
+    def find_one(self, filter=None, sort=None, skip=None, *, projection=None, shallow=False):
         """
         Return the first matching document.
 
@@ -962,10 +987,10 @@ class Collection():
 
         if sort is not None:
             sort = _validate_sort(sort)
-        return self.__find_one(filter, sort, skip)
+        return self.__find_one(filter, sort, skip, projection=projection, shallow=shallow)
 
     @support_alert
-    def find(self, filter=None, sort=None, limit=None, skip=None):
+    def find(self, filter=None, sort=None, limit=None, skip=None, *, projection=None, shallow=False):
         """
         Return a cursor of all matching documents.
 
@@ -973,6 +998,7 @@ class Collection():
         :param sort list[(key, direction)]|None:
         :param limit int|None:
         :param skip int|None:
+        :param shallow bool: If True, documents will not be cloned before being returned.
         :rtype: cursor.Cursor
         """
 
@@ -991,7 +1017,7 @@ class Collection():
             if skip < 0:
                 raise ValueError('Skip must be >=0')
 
-        return Cursor(self.__find, filter, sort, limit, skip)
+        return Cursor(self.__find, filter, sort, limit, skip, projection=projection, shallow=shallow)
 
     def __update_doc(self, doc_id, update):
         """
