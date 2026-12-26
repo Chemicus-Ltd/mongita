@@ -54,7 +54,13 @@ class Projection:
         _projection = _projection or self.projection
         _id = doc.get('_id', None)
         for key in list(doc.keys()):
-            if isinstance(_projection.get(key, None), dict):
+            if isinstance(doc[key], list) and isinstance(_projection.get(key, None), dict):
+                # A list of dicts (or other things).
+                self._project_inclusive_list(doc[key], _projection =_projection[key])
+                continue
+                
+            elif isinstance(_projection.get(key, None), dict):
+                # A dict of dicts (or other things).
                 self._project_inclusive(doc.get(key, {}), _projection =_projection[key])
                 continue
 
@@ -69,6 +75,26 @@ class Projection:
             doc['_id'] = _id
         return doc
 
+
+    def _project_inclusive_list(self, doc_list: list, *, _projection: dict) -> list:
+        """
+        Apply this projection to a list which optionally contains more docs.
+
+        This list and docs are modified in place.
+        """
+        # Walk backwards so we can shrink as we go.
+        for index, item in enumerate(reversed(doc_list)):
+            # TODO: Support array slicing etc.
+            if isinstance(item, dict):
+                self._project_inclusive(item, _projection = _projection)
+
+            else:
+                # If the item is not a dict, it has no way of matching.
+                doc_list.pop(index)
+
+        return doc_list
+
+
     def _project_exclusive(self, doc: dict, *, _projection: dict = None) -> dict:
         """
         Apply this projection to a document, removing specific fields.
@@ -77,7 +103,12 @@ class Projection:
         """
         _projection = _projection or self.projection
         for key in _projection.keys():
-            if isinstance(_projection[key], dict):
+            if isinstance(doc.get(key, None), list) and isinstance(_projection[key], dict):
+                # A list of dicts (or other things).
+                self._project_exclusive_list(doc[key], _projection =_projection[key])
+                continue
+                            
+            elif isinstance(_projection[key], dict):
                 self._project_exclusive(doc.get(key, {}), _projection = _projection[key])
                 continue
 
@@ -88,6 +119,21 @@ class Projection:
                 pass
 
         return doc
+    
+
+    def _project_exclusive_list(self, doc_list: list, *, _projection: dict) -> list:
+        """
+        Apply this projection to a list which optionally contains more docs.
+
+        This list and docs are modified in place.
+        """
+        # Walk backwards so we can shrink as we go.
+        for index, item in enumerate(reversed(doc_list)):
+            # TODO: Support array slicing etc.
+            if isinstance(item, dict):
+                self._project_exclusive(item, _projection = _projection)
+
+        return doc_list
 
 
     @classmethod
