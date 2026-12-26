@@ -1,6 +1,6 @@
 import pytest
 
-from mongita.errors import MongitaError
+from mongita.errors import MongitaError, MongitaNotImplementedError
 from mongita.test.util import TEST_DOCS, CLIENTS, empty_database, single_database, multi_database, mongita_test_dir
 
 
@@ -447,3 +447,47 @@ def test_exclusive_slice_and_field(multi_database, find_func):
     assert set(doc.keys()) == {'_id', *[key for key in TEST_DOCS[0].keys() if key != "kingdom"]}
     assert len(doc['attrs']['relatives']) == 1
     assert set(doc['attrs']['relatives'][0].keys()) == {'family'}
+
+
+@pytest.mark.parametrize('multi_database', CLIENTS, indirect=True)
+@pytest.mark.parametrize('find_func', ['find', 'find_one'])
+def test_no_elemmatch(multi_database, find_func):
+    """"""
+    client, coll, imr = multi_database
+
+    with pytest.raises(MongitaNotImplementedError):
+        doc = find_doc(
+            coll,
+            find_func,
+            {'name': TEST_DOCS[0]['name']},
+            # What would we like back from the DB?
+            {
+                'kingdom': 0,
+                'attrs.relatives': {
+                    '$elemMatch': {
+                        'name': TEST_DOCS[0]['attrs']['relatives'][0]['name']
+                    }
+                }
+            }
+        )
+
+
+@pytest.mark.parametrize('multi_database', CLIENTS, indirect=True)
+@pytest.mark.parametrize('find_func', ['find', 'find_one'])
+def test_no_positional(multi_database, find_func):
+    """"""
+    client, coll, imr = multi_database
+
+    with pytest.raises(MongitaNotImplementedError):
+        doc = find_doc(
+            coll,
+            find_func,
+            {'name': TEST_DOCS[0]['name']},
+            # What would we like back from the DB?
+            {
+                'kingdom': 0,
+                'attrs.relatives': {
+                    '$': 1
+                }
+            }
+        )
