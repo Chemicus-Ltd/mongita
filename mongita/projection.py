@@ -1,7 +1,9 @@
 from typing import Literal, Generator
 import copy
 
-from .errors import MongitaError
+from .errors import MongitaError, MongitaNotImplementedError
+
+_SUPPORTED_FILTER_OPERATORS = ["$slice"]
 
 class Projection:
     """A class that only returns certain fields from a dict"""
@@ -21,7 +23,14 @@ class Projection:
         self.projection_type = "exclusive"
         self.include_id = True
         for key, deep_key, value in self.deep_iter(self.projection):
-            # TODO: Should we allow other non-truthy values?
+            if key[0] == "$" and key not in _SUPPORTED_FILTER_OPERATORS:
+                raise MongitaNotImplementedError("Mongita does not support the {} projection operator. These projection operators are supported: {}".format(
+                    key, _SUPPORTED_FILTER_OPERATORS
+                ))
+
+            if isinstance(value, dict):
+                continue
+            
             if key != "$slice" and value != 0:
                 # Inclusive.
                 self.projection_type = "inclusive"
