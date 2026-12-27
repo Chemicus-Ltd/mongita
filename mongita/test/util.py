@@ -6,6 +6,11 @@ import pytest
 from mongita import MongitaClientDisk, MongitaClientMemory
 class MongitaClientCompressedDisk(MongitaClientDisk):
     pass
+class MongitaClientBlockCompressedDisk(MongitaClientCompressedDisk):
+    pass
+
+class MongitaClientIndexCompressedDisk(MongitaClientCompressedDisk):
+    pass
 
 # Fix random seed for repeatability.
 random.seed(42)
@@ -116,8 +121,20 @@ def get_client(client_class, pth):
     if client_class == MongitaClientCompressedDisk:
         client.db.create_collection('snake_hunter', {'compression': {
             'index': 'zlib',
+            'block': 'zlib'
+        }})
+
+    elif client_class == MongitaClientBlockCompressedDisk:
+        client.db.create_collection('snake_hunter', {'compression': {
+            'index': None,
+            'block': 'zlib'
+        }})
+    elif client_class == MongitaClientIndexCompressedDisk:
+        client.db.create_collection('snake_hunter', {'compression': {
+            'index': 'zlib',
             'block': None
         }})
+    
     
     
     coll = client.db.snake_hunter
@@ -143,4 +160,4 @@ def multi_database(request, mongita_test_dir):
     assert not any(['_id' in d for d in TEST_DOCS])
     return client, coll, imr
 
-CLIENTS = [MongitaClientMemory, MongitaClientDisk, MongitaClientCompressedDisk]
+CLIENTS = [MongitaClientMemory, MongitaClientDisk, MongitaClientCompressedDisk, MongitaClientBlockCompressedDisk, MongitaClientIndexCompressedDisk]
