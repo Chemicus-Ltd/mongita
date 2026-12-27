@@ -64,6 +64,8 @@ class Database():
     def create_collection(self, name: str, options: dict = None):
         """
         """
+        coll = Collection(name, self)
+        coll._Collection__create(options)
 
     @support_alert
     def list_collection_names(self):
