@@ -78,25 +78,25 @@ def test_indicies_insert(single_database, tmpdir):
     idx_name = coll.create_index('name')
     coll.insert_many(TEST_DOCS[1:])
 
-    metadata = client.db.snake_hunter._Collection__get_metadata()
+    metadata = coll._Collection__get_metadata()
     assert len(metadata['indexes'][idx_name]['idx']) == 8
     assert coll.count_documents({'name': TEST_DOCS[2]['name']}) == 1
 
     # Close and re-open.
     client.close()
     client, _ = get_client(type(client), tmpdir)
-    coll = client.db.snake_hunter
+    coll = client.db[coll.name]
 
     # If we drop our index, can we still search?
     coll.drop_index(idx_name)
     docs = coll.find({'name': TEST_DOCS[2]['name']})
     assert len(list(docs)) == 1
 
-    metadata = client.db.snake_hunter._Collection__get_metadata()
+    metadata = coll._Collection__get_metadata()
     assert idx_name not in metadata['indexes']
 
     idx_name = coll.create_index('name')
-    metadata = client.db.snake_hunter._Collection__get_metadata()
+    metadata = coll._Collection__get_metadata()
     assert len(metadata['indexes'][idx_name]['idx']) == 8
 
     assert coll.count_documents({'name': TEST_DOCS[2]['name']}) == 1
@@ -113,7 +113,7 @@ def test_indicies_delete(single_database):
     # Now delete one.
     coll.delete_one({'name': TEST_DOCS[0]['name']})
 
-    metadata = client.db.snake_hunter._Collection__get_metadata()
+    metadata = coll._Collection__get_metadata()
     assert len(metadata['indexes'][idx_name]['idx']) == len(TEST_DOCS) -1
 
 

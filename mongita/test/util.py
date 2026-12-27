@@ -4,6 +4,8 @@ from datetime import datetime
 import pytest
 
 from mongita import MongitaClientDisk, MongitaClientMemory
+class MongitaClientCompressedDisk(MongitaClientDisk):
+    pass
 
 # Fix random seed for repeatability.
 random.seed(42)
@@ -124,6 +126,13 @@ def get_client(client_class, pth):
     else:
         client = client_class(pth)
 
+    if client_class == MongitaClientCompressedDisk:
+        client.db.create_collection('snake_hunter', {'compression': {
+            'index': 'zlib',
+            'block': None
+        }})
+    
+    
     coll = client.db.snake_hunter
     return client, coll
 
@@ -147,5 +156,4 @@ def multi_database(request, mongita_test_dir):
     assert not any(['_id' in d for d in TEST_DOCS])
     return client, coll, imr
 
-
-CLIENTS = [MongitaClientMemory, MongitaClientDisk]
+CLIENTS = [MongitaClientMemory, MongitaClientDisk, MongitaClientCompressedDisk]
