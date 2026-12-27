@@ -4,8 +4,6 @@ import datetime
 import functools
 import re
 import warnings
-from typing import Union, Literal
-from typing_extensions import TypedDict
 
 import bson
 import sortedcontainers
@@ -19,39 +17,10 @@ from .results import InsertOneResult, InsertManyResult, DeleteResult, UpdateResu
 from .write_concern import WriteConcern
 
 
-class Collection_metadata(TypedDict):
-    """"""
-    indexes: dict
-    "Indices of this collection."
-    _id: str
-    "Unique ID of this collection."
-    class Options(TypedDict):
-        class Compression(TypedDict):
-            index: Union[Literal['zlib'],None]
-            "Compression for all indexes. We may offer per-index compression in the future."
-            block: Union[Literal['zlib'],None]
-            "Compression for the main DB engine."
-
-        compression: Compression
-        "Compression options."
-
-    options: Options
-    "Options specific to this collection."
-
-
-
 _SUPPORTED_FILTER_OPERATORS = ('$in', '$eq', '$gt', '$gte', '$lt', '$lte', '$ne', '$nin')
 _SUPPORTED_UPDATE_OPERATORS = ('$set', '$inc', '$push')
-_DEFAULT_METADATA: Collection_metadata = {
-    'options': {
-        'compression': {
-            'index': None,
-            'block': None
-        }
-    },
-    'indexes': {},
-    '_id': str(bson.ObjectId()),
-}
+from .metadata import _DEFAULT_COLLECTION_METADATA as _DEFAULT_METADATA
+
 
 # FROM docs.mongodb.com/manual/reference/bson-type-comparison-order/#comparison-sort-order
 SORT_ORDER = {
@@ -730,7 +699,11 @@ class Collection():
         with self._engine.lock:
             if not self._engine.get_metadata(self._base_location):
                 self._engine.create_path(self._base_location)
-                metadata = MetaStorageObject(copy.deepcopy(_DEFAULT_METADATA))
+                metadata = copy.deepcopy(_DEFAULT_METADATA)
+                if options:
+                    # TODO Validation and merging
+                    metadata['options'] = options
+                metadata = MetaStorageObject(metadata)
                 assert self._engine.put_metadata(self._base_location, metadata)
             self.database.__create(self.name)
         self._existence_verified = True
