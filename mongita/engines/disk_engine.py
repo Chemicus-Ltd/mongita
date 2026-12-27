@@ -5,6 +5,7 @@ import pathlib
 import shutil
 import threading
 from sys import intern as itrn
+import zlib
 
 import bson
 
@@ -87,13 +88,24 @@ class DiskEngine(Engine):
         except KeyError:
             pass
 
+        metadata = self.get_metadata(collection)
+        compressed = metadata.get('options', {}).get('compression', {}).get('block', None)
+
         pos = self._get_file_attrs(collection)[str(doc_id)]
         fh = self._get_coll_fh(collection)
         fh.seek(pos)
         doc_len_bytes = fh.read(4)
         doc_len = int.from_bytes(doc_len_bytes, 'little', signed=True)
         assert doc_len
-        doc = bson.decode(doc_len_bytes + fh.read(doc_len - 4))
+        if not compressed:
+            doc = bson.decode(doc_len_bytes + fh.read(doc_len - 4))
+
+        else:
+            # Don't need the size header.
+            doc_data = fh.read(doc_len - 4)
+            doc = bson.decode(zlib.decompress(doc_data))
+            del doc_data
+
         self._cache[itrn(collection)][itrn(doc_id)] = doc
         return doc
 
@@ -103,15 +115,28 @@ class DiskEngine(Engine):
             return False
         self._cache[itrn(collection)][itrn(doc_id)] = doc
 
-        encoded_doc = bson.encode(doc)
+        metadata = self.get_metadata(collection)
+        compressed = metadata.get('options', {}).get('compression', {}).get('block', None)
+
+        if not compressed:
+            encoded_doc = bson.encode(doc)
+
+        else:
+            # Manually add size info.
+            # TODO: add empty bytes at start for size...
+            encoded_doc = zlib.compress(bson.encode(doc), level=9)
+            size = len(encoded_doc) + 4
+            encoded_doc = size.to_bytes(4, "little", signed=True) + encoded_doc
+        
         fh = self._get_coll_fh(collection)
         pos = self._get_file_attrs(collection).get(str(doc_id))
         if pos is not None:
+            # See if we can overwrite in place (if the document has shrunk).
             fh.seek(pos)
             doc_len_bytes = fh.read(4)
-            doc_len = int.from_bytes(doc_len_bytes, 'little', signed=True)
-            assert doc_len
-            spare_bytes = doc_len - len(encoded_doc)
+            old_doc_len = int.from_bytes(doc_len_bytes, 'little', signed=True)
+            assert old_doc_len
+            spare_bytes = old_doc_len - len(encoded_doc)
             if spare_bytes >= 0:
                 fh.seek(pos)
                 fh.write(encoded_doc + b'\x00' * spare_bytes)
