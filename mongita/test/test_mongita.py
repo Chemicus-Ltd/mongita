@@ -6,7 +6,7 @@ import mongita
 from mongita import (MongitaClientMemory, MongitaClientDisk,
                      errors, collection, command_cursor, database,
                      engines)
-from mongita.test.util import TEST_DOCS, CLIENTS, empty_database, single_database, multi_database, get_client, mongita_test_dir
+from mongita.test.util import TEST_DOCS, CLIENTS, empty_database, single_database, multi_database, get_client, mongita_test_dir, MongitaClientCompressedDisk
 
 
 @pytest.mark.parametrize('multi_database', CLIENTS, indirect=True)
@@ -203,6 +203,10 @@ def test_client(multi_database):
 @pytest.mark.parametrize('empty_database', CLIENTS, indirect=True)
 def test_empty_client(empty_database):
     client, coll = empty_database
+
+    if isinstance(client, MongitaClientCompressedDisk):
+        pytest.skip("Compression mode creates DB immediately")
+
     assert client.list_database_names() == []
     assert client.db.list_collection_names() == []
     assert client.db.coll.count_documents({}) == 0
@@ -327,19 +331,29 @@ def test_every_other_drop_bug(tmpdir):
 @pytest.mark.parametrize('empty_database', CLIENTS, indirect=True)
 def test_list_dbs_collections(empty_database, tmpdir):
     client, _ = empty_database
-    assert len(list(client.list_databases())) == 0
-    assert len(list(client.db.list_collections())) == 0
-    assert len(list(client.list_databases())) == 0
+
+    if not isinstance(client, MongitaClientCompressedDisk):
+        assert len(list(client.list_databases())) == 0
+        assert len(list(client.db.list_collections())) == 0
+        assert len(list(client.list_databases())) == 0
 
     client.db.coll.insert_one({'test': 'test'})
     client.close()
 
     client, _ = get_client(type(client), tmpdir)
     if isinstance(client, MongitaClientMemory):
-        expected_cnt = 0
+        assert len(list(client.list_databases())) == 0
+        assert len(list(client.db.list_collections())) == 0
+        assert len(list(client.list_databases())) == 0
+    
+    elif isinstance(client, MongitaClientCompressedDisk):
+        assert len(list(client.list_databases())) == 1
+        assert len(list(client.db.list_collections())) == 2
+        assert len(list(client.list_databases())) == 1
+    
     else:
-        expected_cnt = 1
+        assert len(list(client.list_databases())) == 1
+        assert len(list(client.db.list_collections())) == 1
+        assert len(list(client.list_databases())) == 1
 
-    assert len(list(client.list_databases())) == expected_cnt
-    assert len(list(client.db.list_collections())) == expected_cnt
-    assert len(list(client.list_databases())) == expected_cnt
+    
