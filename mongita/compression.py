@@ -37,6 +37,16 @@ class Compression_options(TypedDict):
     level: int
 
 
+def get_compression(options: Union[None, Compression_options], key = 'body'):
+    if options is None:
+        return None
+
+    if options.get('compression', {}).get(key, None) is None:
+        return None
+
+    return options['compression'][key]['alg']
+
+
 def compress(data: Union[bytes,bytearray], options: Union[None, Compression_options] = None):
     """"""
     if not options:
