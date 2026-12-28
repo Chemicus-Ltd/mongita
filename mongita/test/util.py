@@ -6,11 +6,6 @@ import pytest
 from mongita import MongitaClientDisk, MongitaClientMemory
 class MongitaClientCompressedDisk(MongitaClientDisk):
     pass
-class MongitaClientBlockCompressedDisk(MongitaClientCompressedDisk):
-    pass
-
-class MongitaClientIndexCompressedDisk(MongitaClientCompressedDisk):
-    pass
 
 # Fix random seed for repeatability.
 random.seed(42)
@@ -125,30 +120,17 @@ TEST_DOCS = [
 def mongita_test_dir(tmpdir):
     return tmpdir
 
-def get_client(client_class, pth):
+def get_client(client_class, pth, coll_options = None):
+    if isinstance(client_class, tuple):
+        client_class, coll_options = client_class
+    
     if client_class == MongitaClientMemory:
         client = client_class()
     else:
         client = client_class(pth)
 
-    if client_class == MongitaClientCompressedDisk:
-        client.db.create_collection('snake_hunter', {'compression': {
-            'index': 'zlib',
-            'block': 'zlib'
-        }})
-
-    elif client_class == MongitaClientBlockCompressedDisk:
-        client.db.create_collection('snake_hunter', {'compression': {
-            'index': None,
-            'block': 'zlib'
-        }})
-    elif client_class == MongitaClientIndexCompressedDisk:
-        client.db.create_collection('snake_hunter', {'compression': {
-            'index': 'zlib',
-            'block': None
-        }})
-    
-    
+    if coll_options:
+        client.db.create_collection('snake_hunter', coll_options)
     
     coll = client.db.snake_hunter
     return client, coll
@@ -173,4 +155,37 @@ def multi_database(request, mongita_test_dir):
     assert not any(['_id' in d for d in TEST_DOCS])
     return client, coll, imr
 
-CLIENTS = [MongitaClientMemory, MongitaClientDisk, MongitaClientCompressedDisk, MongitaClientBlockCompressedDisk, MongitaClientIndexCompressedDisk]
+CLIENTS = [
+    MongitaClientMemory,
+    MongitaClientDisk
+]
+
+# Add compressed clients.
+CLIENTS += [
+    (
+        MongitaClientCompressedDisk,
+        {
+            'compression': {
+                'index': {'alg': index, 'level': None} if index is not None else None,
+                'body': {'alg': body, 'level': None} if body is not None else None
+            }
+        }
+    ) for [index, body] in [
+        # Zlib.
+        ['zlib', 'zlib'],
+        [None, 'zlib'],
+        ['zlib', None],
+        # bz2
+        ['bz2', 'bz2'],
+        [None, 'bz2'],
+        ['bz2', None],
+        # zstd
+        ['zstd', 'zstd'],
+        [None, 'zstd'],
+        ['zstd', None],
+        # 
+        ['lzma', 'lzma'],
+        [None, 'lzma'],
+        ['lzma', None],
+    ]
+]
