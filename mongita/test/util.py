@@ -2,8 +2,10 @@
 import random
 from datetime import datetime
 import pytest
+import sys
 
 from mongita import MongitaClientDisk, MongitaClientMemory
+from mongita.compression import get_compression
 class MongitaClientCompressedDisk(MongitaClientDisk):
     pass
 
@@ -128,6 +130,12 @@ def get_client(client_class, pth, coll_options = None):
         client = client_class()
     else:
         client = client_class(pth)
+
+    if coll_options is not None and (
+        get_compression(coll_options, 'body') == 'zstd' or 
+        get_compression(coll_options, 'index') == 'zstd'
+    ) and sys.version_info < (3, 14):
+        pytest.skip("zstd is not available before Python 3.14")
 
     if coll_options:
         client.db.create_collection('snake_hunter', coll_options)
