@@ -5,12 +5,11 @@ import pathlib
 import shutil
 import threading
 from sys import intern as itrn
-import zlib
-
 import bson
 
 from ..common import MetaStorageObject, secure_filename
 from .engine_common import Engine
+from ..compression import compress, decompress
 
 DISK_ENGINE_INCUMBENTS = {}
 
@@ -89,7 +88,7 @@ class DiskEngine(Engine):
             pass
 
         metadata = self.get_metadata(collection)
-        compressed = metadata.get('options', {}).get('compression', {}).get('block', None)
+        compressed = metadata.get('options', {}).get('compression', {}).get('body', None)
 
         pos = self._get_file_attrs(collection)[str(doc_id)]
         fh = self._get_coll_fh(collection)
@@ -102,8 +101,8 @@ class DiskEngine(Engine):
 
         else:
             # Don't need the size header.
-            doc_data = fh.read(doc_len - 4)
-            doc = bson.decode(zlib.decompress(doc_data))
+            doc_data = decompress(fh.read(doc_len - 4), compressed)
+            doc = bson.decode((len(doc_data) + 4).to_bytes(4, "little", signed=True) + doc_data)
             del doc_data
 
         self._cache[itrn(collection)][itrn(doc_id)] = doc
@@ -116,17 +115,24 @@ class DiskEngine(Engine):
         self._cache[itrn(collection)][itrn(doc_id)] = doc
 
         metadata = self.get_metadata(collection)
-        compressed = metadata.get('options', {}).get('compression', {}).get('block', None)
+        compressed = metadata.get('options', {}).get('compression', {}).get('body', None)
 
         if not compressed:
             encoded_doc = bson.encode(doc)
 
         else:
             # Manually add size info.
-            # TODO: add empty bytes at start for size...
-            encoded_doc = zlib.compress(bson.encode(doc), level=9)
-            size = len(encoded_doc) + 4
-            encoded_doc = size.to_bytes(4, "little", signed=True) + encoded_doc
+            encoded_doc = bytearray(
+                # Add empty bytes for the size.
+                b"0000" + \
+                compress(
+                    # Skip the size.
+                    bson.encode(doc)[4:],
+                    compressed
+                )
+            )
+            size = len(encoded_doc)
+            encoded_doc[0:4] = size.to_bytes(4, "little", signed=True)
         
         fh = self._get_coll_fh(collection)
         pos = self._get_file_attrs(collection).get(str(doc_id))
