@@ -1,11 +1,12 @@
 """Code for handling and storing metadata"""
 
 import bson
-import zlib
 import sortedcontainers
 from typing import Union, Literal
 from typing_extensions import TypedDict
 
+
+from .compression import Compression_options, compress, decompress
 
 class Collection_metadata(TypedDict):
     """Typing for collection metadata"""
@@ -15,9 +16,9 @@ class Collection_metadata(TypedDict):
     "Unique ID of this collection."
     class Options(TypedDict):
         class Compression(TypedDict):
-            index: Union[Literal['zlib'],None]
+            index: Union[Compression_options,None]
             "Compression for all indexes. We may offer per-index compression in the future."
-            block: Union[Literal['zlib'],None]
+            body: Union[Compression_options,None]
             "Compression for the main DB engine."
 
         compression: Compression
@@ -31,7 +32,7 @@ _DEFAULT_COLLECTION_METADATA: Collection_metadata = {
     'options': {
         'compression': {
             'index': None,
-            'block': None
+            'body': None
         }
     },
     'indexes': {},
@@ -69,7 +70,7 @@ class MetaStorageObject(dict):
 
                 
                 if compression:
-                    self['indexes'] = zlib.compress(bson.encode(self['indexes']))
+                    self['indexes'] = compress(bson.encode(self['indexes']), compression)
                 
                 ret = bson.encode(self)
 
@@ -101,7 +102,7 @@ class MetaStorageObject(dict):
             # Are we using compression?
             compression = self.get('options',{}).get('compression', {}).get('index', None)
             if compression:
-                self['indexes'] = bson.decode(zlib.decompress(self['indexes']))
+                self['indexes'] = bson.decode(decompress(self['indexes'], compression))
 
             for idx_key in self['indexes'].keys():                
                 idx = list(map(lambda tup: (tuple(tup[0]), set(tup[1])),
