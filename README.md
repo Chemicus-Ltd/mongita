@@ -51,7 +51,7 @@ pip3 install mongita
 <mongita.cursor.Cursor object at 00000000000>
 >>> list(mongoose_collection.find({'weight': {'$gt': 1}}))
 [{'_id': 'a1b2c3d4e5f6', 'name': 'Meercat', 'does_not_eat': 'Snakes', 'weight': 2}]
->>>mongoose_collection.find_one({'weight': {'$gt': 1}}, projection={'name': 1})
+>>> mongoose_collection.find_one({'weight': {'$gt': 1}}, projection={'name': 1})
 {'name': 'Meercat'}
 >>> mongoose_collection.delete_one({'name': 'Meercat'})
 <mongita.results.DeleteResult object at 00000000000>
