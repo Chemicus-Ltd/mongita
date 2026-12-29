@@ -7,6 +7,7 @@ import sys
 from mongita import MongitaClientDisk, MongitaClientMemory
 from mongita.compression import get_compression
 class MongitaClientCompressedDisk(MongitaClientDisk):
+    """A disk engine used for testing that uses data compression."""
     pass
 
 # Fix random seed for repeatability.
