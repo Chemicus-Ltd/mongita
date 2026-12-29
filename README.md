@@ -51,6 +51,8 @@ pip3 install mongita
 <mongita.cursor.Cursor object at 00000000000>
 >>> list(mongoose_collection.find({'weight': {'$gt': 1}}))
 [{'_id': 'a1b2c3d4e5f6', 'name': 'Meercat', 'does_not_eat': 'Snakes', 'weight': 2}]
+>>>mongoose_collection.find_one({'weight': {'$gt': 1}}, projection={'name': 1})
+{'name': 'Meercat'}
 >>> mongoose_collection.delete_one({'name': 'Meercat'})
 <mongita.results.DeleteResult object at 00000000000>
 ```
@@ -90,8 +92,8 @@ mongita.Database.drop_collection(name_or_collection)
 ```python
 mongita.Collection.insert_one(document)
 mongita.Collection.insert_many(documents, ordered=True)
-mongita.Collection.find_one(filter, sort)
-mongita.Collection.find(filter, sort, limit)
+mongita.Collection.find_one(filter, sort=None, skip=None, *, projection=None, shallow=False)
+mongita.Collection.find(filter, sort=None, limit=None, skip=None, *, projection=None, shallow=False)
 mongita.Collection.replace_one(filter, replacement, upsert=False)
 mongita.Collection.update_one(filter, update)
 mongita.Collection.update_many(filter, update)
@@ -158,6 +160,10 @@ mongita.results.DeleteResult
     $set
     $inc
     $push
+
+**Currently implemented projection operators**
+
+    $slice
 
 ### Contributing
 
