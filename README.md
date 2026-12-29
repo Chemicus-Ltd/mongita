@@ -170,7 +170,7 @@ mongita.results.DeleteResult
 
 By default, documents and indexes stored in Mongita databases are serialised in the BSON format. BSON is a fast data serialisation format, but does not explicitly compress data. This can result in large on-disk file sizes, especially when inserting very large documents, or when inserting many documents with multiple indexes.
 
-To reduce the on-disk file size of a mongita DB, you can apply data compression to individual collections using the `mongita.Database.create_collection(name, options=None)` function. `create_collection()` accepts an `options` argument of type `mongita.metadata.Collection_options` that controls various settings for the new collection, including compression options (currently, Mongita does not accept any other collection-level options, but this may expand in the future.)
+To reduce the on-disk file size of a mongita DB, you can apply data compression to individual collections using the `mongita.Database.create_collection(name, options)` function. `create_collection()` accepts an `options` argument of type `mongita.metadata.Collection_options` that controls various settings for the new collection, including compression options (currently, Mongita does not accept any other collection-level options, but this may expand in the future.)
 
 The data compression used for the body of the database and for the indexes can be controlled separately, using the following syntax:
 
@@ -191,7 +191,7 @@ coll = db.create_collection(COLL_NAME, {
 })
 ```
 
-The `alg` option controls the compression algorithm (currently supported options are `bz2`, `lzma`, `zlib`, `zstd`), while `level` controls the
+The `alg` option controls the compression algorithm (currently supported options are `bz2`, `lzma`, `zlib`, `zstd`, the latter only on Python >= 3.14), while `level` controls the
 compression level. `level` is always an integer and higher values indicate a greater compression ratio, but otherwise its range of accepted values depends on the algorithm chosen. `level` can be omitted (or set to `None`) to use the default compression `level` for the algorithm.
 
 Note that there is no requirement to use the same compression algorithm for both the collection body and indexes. You can also enable data compression for just the collection body *or* indexes by setting the corresponding key to `None`, for example:
@@ -202,7 +202,7 @@ db = MongitaClientDisk(PATH)
 coll = db.create_collection(COLL_NAME, {
     'compression': {
         # No index compression
-        'index': None
+        'index': None,
         # The highest possible zlib compression for documents.
         'body': {
             'alg': "zlib",
@@ -212,7 +212,7 @@ coll = db.create_collection(COLL_NAME, {
 })
 ```
 
-Each compression algorithm (and compression level) offers different trade-offs between compression ration and compression/decompression speed, and these also depend on the data being stored. Your are strongly recommended to benchmark different algorithms and compression levels to find the ideal compromise for your data if performance is of a high concern.
+Each compression algorithm (and compression level) offers different trade-offs between compression ratio and compression/decompression speed, and these also depend on the data being stored. Your are strongly recommended to benchmark different algorithms and compression levels to find the ideal compromise for your data if performance is a high concern.
 
 Finally, in the current Mongita implementation, data compression is applied at the document level for the collection body while indexes are compressed as a single data stream. In general then, the efficiency of body compression increases with the average *size* of each document, rather than the total *number* of documents. Conversely, the efficiency of index compression scales with the number of indexes, as well as the total number of documents in each index.
 
