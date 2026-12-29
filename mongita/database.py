@@ -4,6 +4,7 @@ from .collection import Collection
 from .command_cursor import CommandCursor
 from .common import support_alert, ok_name, MetaStorageObject
 from .errors import MongitaNotImplementedError, InvalidName
+from .metadata import Collection_options
 
 
 class Database():
@@ -33,10 +34,7 @@ class Database():
         try:
             return self._cache[collection_name]
         except KeyError:
-            if not ok_name(collection_name):
-                raise InvalidName("Collection cannot be named %r." % collection_name)
-            coll = Collection(collection_name, self)
-            self._cache[collection_name] = coll
+            coll = self.__new_collection(collection_name, soft = True)
             return coll
 
     def __create(self, coll_name):
@@ -60,12 +58,30 @@ class Database():
         assert self._engine.put_metadata(self._base_location, metadata)
         self.client.__create(self.name)
 
+    def __new_collection(self, coll_name: str, options: Collection_options = None, soft = True):
+        """Get a new collection object"""
+        if not ok_name(coll_name):
+            raise InvalidName("Collection cannot be named %r." % coll_name)
+        
+        coll = Collection(coll_name, self)
+        if not soft:
+            coll._Collection__create(options)
+        
+        self._cache[coll_name] = coll
+        return coll
+
     @support_alert
-    def create_collection(self, name: str, options: dict = None):
+    def create_collection(self, name: str, options: Collection_options = None):
         """
+        Create a new collection.
+
+        Mongita does not require explicit collection creation; collections are generated
+        automatically on first access (using default options).
+        However, create_collection() is useful if you wish to specify non-standard options
+        to the new collection (to enable data compression, for example). Note that calling
+        create_collection() with a collection name that already exists does nothing.
         """
-        coll = Collection(name, self)
-        coll._Collection__create(options)
+        return self.__new_collection(name, options = options, soft = False)
 
     @support_alert
     def list_collection_names(self):

@@ -16,7 +16,7 @@ from .read_concern import ReadConcern
 from .results import InsertOneResult, InsertManyResult, DeleteResult, UpdateResult
 from .write_concern import WriteConcern
 from .projection import Projection
-from .metadata import _DEFAULT_COLLECTION_METADATA as _DEFAULT_METADATA, merge_metadata
+from .metadata import _DEFAULT_COLLECTION_METADATA as _DEFAULT_METADATA, merge_metadata, Collection_options
 
 
 _SUPPORTED_FILTER_OPERATORS = ('$in', '$eq', '$gt', '$gte', '$lt', '$lte', '$ne', '$nin')
@@ -689,7 +689,7 @@ class Collection():
                           write_concern=write_concern,
                           read_concern=read_concern)
 
-    def __create(self, options = None):
+    def __create(self, options: Collection_options = None):
         """
         MongoDB doesn't require you to explicitly create collections. They
         are created when first accessed. This creates the collection and is

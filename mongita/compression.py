@@ -32,9 +32,14 @@ ALGORITHMS = {
 
 
 class Compression_options(TypedDict):
-    """"""
+    "Options for controlling data compression."
+
+    type: int
+    "The mongita compression type, for backwards compatibility."
     alg: Union[Literal["bz2"],Literal["lzma"],Literal["zlib"],Literal["zstd"]]
-    level: int
+    "The compression algorithm."
+    level: Union[int, None]
+    "The compression level, or None to use the default for the algorithm."
 
 
 def get_compression(options: Union[None, Compression_options], key = 'body'):
