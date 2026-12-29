@@ -8,23 +8,24 @@ from typing_extensions import TypedDict
 
 from .compression import Compression_options, compress, decompress
 
+class Collection_options(TypedDict):
+    """Options for a collection."""
+    class Compression(TypedDict):
+        index: Union[Compression_options,None]
+        "Compression for all indexes. We may offer per-index compression in the future."
+        body: Union[Compression_options,None]
+        "Compression for the main DB engine."
+
+    compression: Compression
+    "Compression options."
+
 class Collection_metadata(TypedDict):
     """Typing for collection metadata"""
     indexes: dict
     "Indices of this collection."
     _id: str
     "Unique ID of this collection."
-    class Options(TypedDict):
-        class Compression(TypedDict):
-            index: Union[Compression_options,None]
-            "Compression for all indexes. We may offer per-index compression in the future."
-            body: Union[Compression_options,None]
-            "Compression for the main DB engine."
-
-        compression: Compression
-        "Compression options."
-
-    options: Options
+    options: Collection_options
     "Options specific to this collection."
 
 
