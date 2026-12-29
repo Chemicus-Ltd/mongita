@@ -2,8 +2,13 @@
 import random
 from datetime import datetime
 import pytest
+import sys
 
 from mongita import MongitaClientDisk, MongitaClientMemory
+from mongita.compression import get_compression
+class MongitaClientCompressedDisk(MongitaClientDisk):
+    """A disk engine used for testing that uses data compression."""
+    pass
 
 # Fix random seed for repeatability.
 random.seed(42)
@@ -118,12 +123,24 @@ TEST_DOCS = [
 def mongita_test_dir(tmpdir):
     return tmpdir
 
-def get_client(client_class, pth):
+def get_client(client_class, pth, coll_options = None):
+    if isinstance(client_class, tuple):
+        client_class, coll_options = client_class
+    
     if client_class == MongitaClientMemory:
         client = client_class()
     else:
         client = client_class(pth)
 
+    if coll_options is not None and (
+        get_compression(coll_options, 'body') == 'zstd' or 
+        get_compression(coll_options, 'index') == 'zstd'
+    ) and sys.version_info < (3, 14):
+        pytest.skip("zstd is not available before Python 3.14")
+
+    if coll_options:
+        client.db.create_collection('snake_hunter', coll_options)
+    
     coll = client.db.snake_hunter
     return client, coll
 
@@ -147,5 +164,37 @@ def multi_database(request, mongita_test_dir):
     assert not any(['_id' in d for d in TEST_DOCS])
     return client, coll, imr
 
+CLIENTS = [
+    MongitaClientMemory,
+    MongitaClientDisk
+]
 
-CLIENTS = [MongitaClientMemory, MongitaClientDisk]
+# Add compressed clients.
+CLIENTS += [
+    (
+        MongitaClientCompressedDisk,
+        {
+            'compression': {
+                'index': {'alg': index, 'level': None} if index is not None else None,
+                'body': {'alg': body, 'level': None} if body is not None else None
+            }
+        }
+    ) for [index, body] in [
+        # Zlib.
+        ['zlib', 'zlib'],
+        [None, 'zlib'],
+        ['zlib', None],
+        # bz2
+        ['bz2', 'bz2'],
+        [None, 'bz2'],
+        ['bz2', None],
+        # zstd
+        ['zstd', 'zstd'],
+        [None, 'zstd'],
+        ['zstd', None],
+        # 
+        ['lzma', 'lzma'],
+        [None, 'lzma'],
+        ['lzma', None],
+    ]
+]

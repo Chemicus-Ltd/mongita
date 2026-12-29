@@ -7,6 +7,7 @@ import bson
 import sortedcontainers
 
 from .errors import MongitaError
+from .metadata import MetaStorageObject
 
 ASCENDING = 1
 DESCENDING = -1
@@ -72,52 +73,3 @@ def support_alert(func):
         return func(*args, **kwargs)
     return inner
 
-
-class MetaStorageObject(dict):
-    """
-    Subclass of the StorageObject with some extra handling for metadata.
-    Specifically, indexes need extra steps to fully encode / decode.
-    """
-
-    def __init__(self, doc):
-        super().__init__(doc)
-
-    def to_storage(self, as_bson=False):
-        """
-        Makes sure that the SortedDict indexes are bson-compatible
-        """
-        if as_bson:
-            if 'indexes' in self:
-                swap = {}
-                self_indexes = self['indexes']
-                for idx_key in self_indexes.keys():
-                    swap[idx_key] = self_indexes[idx_key]['idx']
-                    idx = map(lambda tup: (tup[0], list(tup[1])),
-                              self_indexes[idx_key]['idx'].items())
-                    self_indexes[idx_key]['idx'] = list(idx)
-                ret = bson.encode(self)
-                for idx_key, idx in swap.items():
-                    self_indexes[idx_key]['idx'] = idx
-                return ret
-            return bson.encode(self)
-        return self
-
-    @staticmethod
-    def from_storage(obj, from_bson=False):
-        if from_bson:
-            doc = bson.decode(obj)
-            so = MetaStorageObject(doc)
-            so.decode_indexes()
-            return so
-        return obj
-
-    def decode_indexes(self):
-        """
-        Changes the encoded indexes to SortedDicts
-        """
-        if 'indexes' in self:
-            self_indexes = self['indexes']
-            for idx_key in self_indexes.keys():
-                idx = list(map(lambda tup: (tuple(tup[0]), set(tup[1])),
-                               self['indexes'][idx_key]['idx']))
-                self_indexes[idx_key]['idx'] = sortedcontainers.SortedDict(idx)

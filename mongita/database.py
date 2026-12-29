@@ -4,10 +4,11 @@ from .collection import Collection
 from .command_cursor import CommandCursor
 from .common import support_alert, ok_name, MetaStorageObject
 from .errors import MongitaNotImplementedError, InvalidName
+from .metadata import Collection_options
 
 
 class Database():
-    UNIMPLEMENTED = ['aggregate', 'codec_options', 'command', 'create_collection', 'dereference', 'get_collection', 'next', 'profiling_info', 'profiling_level', 'read_concern', 'read_preference', 'set_profiling_level', 'validate_collection', 'watch', 'with_options', 'write_concern']
+    UNIMPLEMENTED = ['aggregate', 'codec_options', 'command', 'dereference', 'get_collection', 'next', 'profiling_info', 'profiling_level', 'read_concern', 'read_preference', 'set_profiling_level', 'validate_collection', 'watch', 'with_options', 'write_concern']
     DEPRECATED = ['add_son_manipulator', 'add_user', 'authenticate', 'collection_names', 'current_op', 'error', 'eval', 'incoming_copying_manipulators', 'incoming_manipulators', 'last_status', 'logout', 'outgoing_copying_manipulators', 'outgoing_manipulators', 'previous_error', 'remove_user', 'reset_error_history', 'system_js', 'SystemJS']
 
     def __init__(self, db_name, client):
@@ -33,10 +34,7 @@ class Database():
         try:
             return self._cache[collection_name]
         except KeyError:
-            if not ok_name(collection_name):
-                raise InvalidName("Collection cannot be named %r." % collection_name)
-            coll = Collection(collection_name, self)
-            self._cache[collection_name] = coll
+            coll = self.__new_collection(collection_name, soft = True)
             return coll
 
     def __create(self, coll_name):
@@ -59,6 +57,31 @@ class Database():
         })
         assert self._engine.put_metadata(self._base_location, metadata)
         self.client.__create(self.name)
+
+    def __new_collection(self, coll_name: str, options: Collection_options = None, soft = True):
+        """Get a new collection object"""
+        if not ok_name(coll_name):
+            raise InvalidName("Collection cannot be named %r." % coll_name)
+        
+        coll = Collection(coll_name, self)
+        if not soft:
+            coll._Collection__create(options)
+        
+        self._cache[coll_name] = coll
+        return coll
+
+    @support_alert
+    def create_collection(self, name: str, options: Collection_options = None):
+        """
+        Create a new collection.
+
+        Mongita does not require explicit collection creation; collections are generated
+        automatically on first access (using default options).
+        However, create_collection() is useful if you wish to specify non-standard options
+        to the new collection (to enable data compression, for example). Note that calling
+        create_collection() with a collection name that already exists does nothing.
+        """
+        return self.__new_collection(name, options = options, soft = False)
 
     @support_alert
     def list_collection_names(self):

@@ -16,15 +16,11 @@ from .read_concern import ReadConcern
 from .results import InsertOneResult, InsertManyResult, DeleteResult, UpdateResult
 from .write_concern import WriteConcern
 from .projection import Projection
+from .metadata import _DEFAULT_COLLECTION_METADATA as _DEFAULT_METADATA, merge_metadata, Collection_options
 
 
 _SUPPORTED_FILTER_OPERATORS = ('$in', '$eq', '$gt', '$gte', '$lt', '$lte', '$ne', '$nin')
 _SUPPORTED_UPDATE_OPERATORS = ('$set', '$inc', '$push')
-_DEFAULT_METADATA = {
-    'options': {},
-    'indexes': {},
-    '_id': str(bson.ObjectId()),
-}
 
 
 # FROM docs.mongodb.com/manual/reference/bson-type-comparison-order/#comparison-sort-order
@@ -693,7 +689,7 @@ class Collection():
                           write_concern=write_concern,
                           read_concern=read_concern)
 
-    def __create(self):
+    def __create(self, options: Collection_options = None):
         """
         MongoDB doesn't require you to explicitly create collections. They
         are created when first accessed. This creates the collection and is
@@ -704,7 +700,9 @@ class Collection():
         with self._engine.lock:
             if not self._engine.get_metadata(self._base_location):
                 self._engine.create_path(self._base_location)
-                metadata = MetaStorageObject(copy.deepcopy(_DEFAULT_METADATA))
+                metadata = copy.deepcopy(_DEFAULT_METADATA)
+                metadata['options'] = merge_metadata(metadata['options'], options if options is not None else {})
+                metadata = MetaStorageObject(metadata)
                 assert self._engine.put_metadata(self._base_location, metadata)
             self.database.__create(self.name)
         self._existence_verified = True
