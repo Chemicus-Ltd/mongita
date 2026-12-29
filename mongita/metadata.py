@@ -109,4 +109,15 @@ class MetaStorageObject(dict):
                                self['indexes'][idx_key]['idx']))
                 self['indexes'][idx_key]['idx'] = sortedcontainers.SortedDict(idx)
 
+
+def merge_metadata(old: Collection_metadata, new: Collection_metadata) -> Collection_metadata:
+    """"""
+    for key, new_value in new.items():
+        old_value = old.get(key, {})
+        if isinstance(new_value, dict) and isinstance(old_value, dict):
+            old[key] = merge_metadata(old_value, new_value)
+            continue
             
+        old[key] = new_value
+
+    return old

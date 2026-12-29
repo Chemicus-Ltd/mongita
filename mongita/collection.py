@@ -16,11 +16,11 @@ from .read_concern import ReadConcern
 from .results import InsertOneResult, InsertManyResult, DeleteResult, UpdateResult
 from .write_concern import WriteConcern
 from .projection import Projection
+from .metadata import _DEFAULT_COLLECTION_METADATA as _DEFAULT_METADATA, merge_metadata
 
 
 _SUPPORTED_FILTER_OPERATORS = ('$in', '$eq', '$gt', '$gte', '$lt', '$lte', '$ne', '$nin')
 _SUPPORTED_UPDATE_OPERATORS = ('$set', '$inc', '$push')
-from .metadata import _DEFAULT_COLLECTION_METADATA as _DEFAULT_METADATA
 
 
 # FROM docs.mongodb.com/manual/reference/bson-type-comparison-order/#comparison-sort-order
@@ -701,9 +701,7 @@ class Collection():
             if not self._engine.get_metadata(self._base_location):
                 self._engine.create_path(self._base_location)
                 metadata = copy.deepcopy(_DEFAULT_METADATA)
-                if options:
-                    # TODO Validation and merging
-                    metadata['options'] = options
+                metadata['options'] = merge_metadata(metadata['options'], options if options is not None else {})
                 metadata = MetaStorageObject(metadata)
                 assert self._engine.put_metadata(self._base_location, metadata)
             self.database.__create(self.name)
