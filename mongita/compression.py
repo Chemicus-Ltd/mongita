@@ -24,10 +24,10 @@ except Exception:
 
 
 ALGORITHMS = {
-    'bz2': bz2,
-    'lzma': lzma,
-    'zlib': zlib,
-    'zstd': zstd,
+    'bz2': {'module': bz2, 'level': 'compresslevel'},
+    'lzma': {'module': lzma, 'level': 'preset'},
+    'zlib': {'module': zlib, 'level': 'level'},
+    'zstd': {'module': zstd, 'level': 'level'},
 }
 
 
@@ -53,14 +53,14 @@ def compress(data: Union[bytes,bytearray], options: Union[None, Compression_opti
         # Nothing to do.
         return data
 
-    if not ALGORITHMS[options['alg']]:
+    if not ALGORITHMS[options['alg']]['module']:
         raise MongitaError("Cannot compress data with {} algorithm, the {} package is not available".format(options['alg'], options['alg']))
 
     kwargs = {
-        'level': options['level']
+        ALGORITHMS[options['alg']]['level']: options['level']
     } if options.get('level', None) is not None else {}
 
-    return ALGORITHMS[options['alg']].compress(data, **kwargs)
+    return ALGORITHMS[options['alg']]['module'].compress(data, **kwargs)
 
 
 def decompress(data: Union[bytes,bytearray], options: Union[None, Compression_options] = None):
@@ -69,11 +69,7 @@ def decompress(data: Union[bytes,bytearray], options: Union[None, Compression_op
         # Nothing to do.
         return data
 
-    if not ALGORITHMS[options['alg']]:
+    if not ALGORITHMS[options['alg']]['module']:
         raise MongitaError("Cannot decompress data with {} algorithm, the {} package is not available".format(options['alg'], options['alg']))
-
-    kwargs = {
-        'level': options['level']
-    } if options.get('level', None) is not None else {}
     
-    return ALGORITHMS[options['alg']].decompress(data, **kwargs)
+    return ALGORITHMS[options['alg']]['module'].decompress(data)
