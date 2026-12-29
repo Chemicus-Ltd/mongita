@@ -12,7 +12,7 @@ LARGE_TEST_DOCS = [{
     'name': doc.get('name', None),
     'family': doc.get('family', None),
     # Fill up with some data.
-    'data': TEST_DOCS * 10
+    'data': TEST_DOCS
 } for doc in TEST_DOCS]
 
 
