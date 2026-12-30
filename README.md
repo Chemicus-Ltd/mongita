@@ -80,7 +80,8 @@ Note: By default, MongitaClientDisk stores its data in ~/.mongita. To use a diff
 **Database** ([PyMongo docs](https://pymongo.readthedocs.io/en/stable/api/pymongo/database.html))
 
 ```python
-mongita.Database.create_collection(name, options=None)
+mongita.Database.create_collection(name, storageEngine=None)
+mongita.Database.get_collection(name, storageEngine=None)
 mongita.Database.list_collection_names()
 mongita.Database.list_collections()
 mongita.Database.drop_collection(name_or_collection)
@@ -166,24 +167,26 @@ mongita.results.DeleteResult
 
 ### Data compression
 
-By default, documents and indexes stored in Mongita databases are serialised in the BSON format. BSON is a fast data serialisation format, but does not explicitly compress data. This can result in large on-disk file sizes, especially when inserting very large documents, or when inserting many documents with multiple indexes.
+By default, documents and indexes stored in Mongita databases are serialised in the BSON format without explicit data compression. This can result in large on-disk file sizes, especially when inserting very large documents, or when inserting many documents with multiple indexes.
 
-To reduce the on-disk file size of a mongita DB, you can apply data compression to individual collections using the `mongita.Database.create_collection(name, options)` function. `create_collection()` accepts an `options` argument of type `mongita.metadata.Collection_options` that controls various settings for the new collection, including compression options (currently, Mongita does not accept any other collection-level options, but this may expand in the future.)
+To reduce the on-disk file size of a mongita DB, you can apply data compression to individual collections using the `mongita.Database.create_collection()` function. `create_collection()` accepts a `storageEngine` argument of type `mongita.metadata.StorageEngineOptions` which controls various settings for the new collection, depending on the underlying storage engine used. In the case of `MongitaClientDisk` (under the `mongitaDisk` key), this includes compression options.
 
 The data compression used for the body of the database and for the indexes can be controlled separately, using the following syntax:
 
 ```python
 from mongita import MongitaClientDisk
 db = MongitaClientDisk(PATH)
-coll = db.create_collection(COLL_NAME, {
-    'compression': {
-        'index': {
-            'alg': "zlib",
-            'level': None
-        },
-        'body': {
-            'alg': "zlib",
-            'level': None
+coll = db.create_collection(COLL_NAME, storageEngine = {
+    'mongitaDisk': {
+        'compression': {
+            'index': {
+                'alg': "zlib",
+                'level': None
+            },
+            'body': {
+                'alg': "zlib",
+                'level': None
+            }
         }
     }
 })
@@ -197,14 +200,16 @@ Note that there is no requirement to use the same compression algorithm for both
 ```python
 from mongita import MongitaClientDisk
 db = MongitaClientDisk(PATH)
-coll = db.create_collection(COLL_NAME, {
-    'compression': {
-        # No index compression
-        'index': None,
-        # The highest possible zlib compression for documents.
-        'body': {
-            'alg': "zlib",
-            'level': 9
+coll = db.create_collection(COLL_NAME, storageEngine = {
+    'mongitaDisk': {
+        'compression': {
+            # No index compression
+            'index': None,
+            # The highest possible zlib compression for documents.
+            'body': {
+                'alg': "zlib",
+                'level': 9
+            }
         }
     }
 })
