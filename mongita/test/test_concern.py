@@ -34,6 +34,8 @@ def test_with_options(empty_database):
     coll2 = coll.with_options(read_concern=read_concern.ReadConcern())
     assert coll.name == coll2.name
     assert coll.database == coll2.database
+    assert coll != coll2
+    assert coll2 != client.db[coll2.name]
 
     with pytest.raises(errors.MongitaNotImplementedError):
         coll.with_options(codec_options="TEST")
