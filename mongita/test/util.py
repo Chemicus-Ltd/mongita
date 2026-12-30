@@ -141,7 +141,7 @@ def get_client(client_class, pth, coll_options = None):
         pytest.skip("zstd is not available before Python 3.14")
 
     if coll_options:
-        client.db.create_collection('snake_hunter', storageEngine = {'mongita': coll_options})
+        client.db.create_collection('snake_hunter', storageEngine = {'mongitaDisk': coll_options})
     
     coll = client.db.snake_hunter
     return client, coll

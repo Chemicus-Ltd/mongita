@@ -114,6 +114,17 @@ def test_collection(multi_database):
 
 
 @pytest.mark.parametrize('multi_database', CLIENTS, indirect=True)
+def test_get_collection(multi_database):
+    client, coll, imr = multi_database
+
+    # Can we get the same object back?
+    assert client.db.get_collection(coll.name) is coll
+
+    # Unless we specify some options.
+    assert client.db.get_collection(coll.name, storageEngine = {'mongita': {}}) is not coll
+
+
+@pytest.mark.parametrize('multi_database', CLIENTS, indirect=True)
 def test_database(multi_database):
     client, coll, imr = multi_database
     db = client.db
