@@ -16,7 +16,7 @@ from .read_concern import ReadConcern
 from .results import InsertOneResult, InsertManyResult, DeleteResult, UpdateResult
 from .write_concern import WriteConcern
 from .projection import Projection
-from .metadata import _DEFAULT_COLLECTION_METADATA as _DEFAULT_METADATA, merge_metadata, Collection_options
+from .metadata import _DEFAULT_CollectionMetadata as _DEFAULT_METADATA, merge_metadata, StorageEngineOptions
 
 
 _SUPPORTED_FILTER_OPERATORS = ('$in', '$eq', '$gt', '$gte', '$lt', '$lte', '$ne', '$nin')
@@ -689,7 +689,7 @@ class Collection():
                           write_concern=write_concern,
                           read_concern=read_concern)
 
-    def __create(self, options: Collection_options = None):
+    def __create(self, *, storageEngine: StorageEngineOptions = None):
         """
         MongoDB doesn't require you to explicitly create collections. They
         are created when first accessed. This creates the collection and is
@@ -701,7 +701,7 @@ class Collection():
             if not self._engine.get_metadata(self._base_location):
                 self._engine.create_path(self._base_location)
                 metadata = copy.deepcopy(_DEFAULT_METADATA)
-                metadata['options'] = merge_metadata(metadata['options'], options if options is not None else {})
+                metadata['options'] = merge_metadata(metadata['options'], (storageEngine if storageEngine is not None else {}).get('mongita', {}))
                 metadata = MetaStorageObject(metadata)
                 assert self._engine.put_metadata(self._base_location, metadata)
             self.database.__create(self.name)

@@ -8,32 +8,54 @@ from typing_extensions import TypedDict
 
 from .compression import Compression_options, compress, decompress
 
-class Collection_options(TypedDict):
+class MongitaOptions(TypedDict):
     """Options for a collection."""
+
+    class Cache(TypedDict):
+        max: Union[int,None]
+        "The maximum number of documents to keep in the cache."
+        size: Union[int, None]
+        "The maximum size of the cache (in bytes)"
+
     class Compression(TypedDict):
         index: Union[Compression_options,None]
         "Compression for all indexes. We may offer per-index compression in the future."
         body: Union[Compression_options,None]
         "Compression for the main DB engine."
 
+    
+    cache: Cache
+    "Options for limiting the size of the in-memory cache."
     compression: Compression
     "Compression options."
 
-class Collection_metadata(TypedDict):
+
+class CollectionMetadata(TypedDict):
     """Typing for collection metadata"""
     indexes: dict
     "Indices of this collection."
     _id: str
     "Unique ID of this collection."
-    options: Collection_options
+    options: MongitaOptions
     "Options specific to this collection."
 
 
-_DEFAULT_COLLECTION_METADATA: Collection_metadata = {
+class StorageEngineOptions(TypedDict):
+    """Typing for collection metadata"""
+
+    mongita: MongitaOptions
+    "Storage engines for mongita"
+
+
+_DEFAULT_CollectionMetadata: CollectionMetadata = {
     'options': {
         'compression': {
             'index': None,
             'body': None
+        },
+        'cache': {
+            'max': None,
+            'size': None
         }
     },
     'indexes': {},
@@ -111,7 +133,7 @@ class MetaStorageObject(dict):
                 self['indexes'][idx_key]['idx'] = sortedcontainers.SortedDict(idx)
 
 
-def merge_metadata(old: Collection_metadata, new: Collection_metadata) -> Collection_metadata:
+def merge_metadata(old: CollectionMetadata, new: CollectionMetadata) -> CollectionMetadata:
     """"""
     for key, new_value in new.items():
         old_value = old.get(key, {})
@@ -122,3 +144,20 @@ def merge_metadata(old: Collection_metadata, new: Collection_metadata) -> Collec
         old[key] = new_value
 
     return old
+
+
+def get_option(option, *location, default = None):
+    """
+    Get a value from a nested dict, returning a default value if a key is missing.
+    """
+    if option is None:
+        return default
+    
+    if location[0] not in option:
+        return default
+
+    elif len(location) > 1:
+        return get_option(option[location[0]], *location[1:], default=default)
+
+    else:
+        return option.get(location[0], default)

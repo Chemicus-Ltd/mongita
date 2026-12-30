@@ -4,7 +4,7 @@ from .collection import Collection
 from .command_cursor import CommandCursor
 from .common import support_alert, ok_name, MetaStorageObject
 from .errors import MongitaNotImplementedError, InvalidName
-from .metadata import Collection_options
+from .metadata import StorageEngineOptions
 
 
 class Database():
@@ -58,20 +58,20 @@ class Database():
         assert self._engine.put_metadata(self._base_location, metadata)
         self.client.__create(self.name)
 
-    def __new_collection(self, coll_name: str, options: Collection_options = None, soft = True):
+    def __new_collection(self, coll_name: str, *, storageEngine: StorageEngineOptions = None, soft = True):
         """Get a new collection object"""
         if not ok_name(coll_name):
             raise InvalidName("Collection cannot be named %r." % coll_name)
         
         coll = Collection(coll_name, self)
         if not soft:
-            coll._Collection__create(options)
+            coll._Collection__create(storageEngine = storageEngine)
         
         self._cache[coll_name] = coll
         return coll
 
     @support_alert
-    def create_collection(self, name: str, options: Collection_options = None):
+    def create_collection(self, name: str, *, storageEngine: StorageEngineOptions = None):
         """
         Create a new collection.
 
@@ -81,7 +81,7 @@ class Database():
         to the new collection (to enable data compression, for example). Note that calling
         create_collection() with a collection name that already exists does nothing.
         """
-        return self.__new_collection(name, options = options, soft = False)
+        return self.__new_collection(name, storageEngine = storageEngine, soft = False)
 
     @support_alert
     def list_collection_names(self):

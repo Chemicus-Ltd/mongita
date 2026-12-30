@@ -6,25 +6,28 @@ import shutil
 import threading
 from sys import intern as itrn
 import bson
-import math
 
 from ..common import MetaStorageObject, secure_filename
 from .engine_common import Engine
 from ..compression import compress, decompress
+from ..metadata import get_option
+from ..errors import MongitaError
 
 
 DISK_ENGINE_INCUMBENTS = {}
 
 
-class Collection_cache(dict):
+class CollectionCache(dict):
     """
     A dictionary that can only store a limited number of items.
     
-    Once the given limit has been exceeded, the oldest (last accessed/inserted) item out of this dict and all its siblings will be removed.
+    Once the given limit has been exceeded, the oldest (last accessed/inserted) will be removed.
     """
     
-    def __init__(self, parent_cache):
-        self.parent_cache = parent_cache
+    def __init__(self, *args, max_len: int = None, max_size: int = None, **kwargs):
+        self.max_len = max_len
+        self.max_size = max_size
+        super().__init__(*args, **kwargs)
         
     def __getitem__(self, key):
         value = super().__getitem__(key)
@@ -39,60 +42,57 @@ class Collection_cache(dict):
         self.pop(key, None)
         super().__setitem__(key, value)
         
-        self.parent_cache.trim()
+        self.trim()
 
-
-class Cache(collections.defaultdict):
-    """
-    A dictionary of dictionaries that can only store a limited number of items.
-    
-    Once the given limit has been exceeded, the oldest (last accessed/inserted) item is removed/lost.
-    """
-    
-    def __init__(self, *args, engine, **kwargs):
-        """
-        """
-        super().__init__(self.collection_cache, *args, **kwargs)
-        self.engine = engine
-    
-    def collection_cache(self):
-        """
-        Get a new object for caching the records of a collection.
-        """
-        return Collection_cache(self)
-    
-    def __getitem__(self, key):
-        value = super().__getitem__(key)
-        
-        # Move the item to the front of the cache.
-        del(self[key])
-        super().__setitem__(key, value)
-        return value
-        
-    def __setitem__(self, key, value):
-        # Always insert at the end.
-        self.pop(key, None)
-        super().__setitem__(key, value)
-    
-    def cache_size(self):
-        return sum((len(cache) for cache in self.values()), 0)
-    
     def trim(self):
-        while self.cache_size() > self.engine.cache_size:
-            for cache in self.values():
-                if len(cache) > 0:
-                    del(cache[next(iter(cache))])
-                    break
-            
+        """"""
+        if self.max_len is not None:
+            if len(self) > self.max_len:
+                # We've grown too large, shrink back down.
+                while (len(self) * 1.1) > self.max_len:
+                    del self[next(iter(self))]
+
+
+class EngineCache(dict):
+
+    _engine: DiskEngine
+
+    def __init__(self, *args, engine: DiskEngine, **kwargs):
+        self._engine = engine
+        super().__init__(*args, **kwargs)
+
+    def __missing__(self, key):
+        """
+        """
+        # No cache for this collection yet, create one.
+        # First, fetch collection metadata so we can decide on cache size (if appropriate).
+        metadata = self._engine.get_metadata(key)
+
+        max_len = get_option(metadata, 'options', 'cache', 'max')
+        max_size = get_option(metadata, 'options', 'cache', 'size')
+
+        if not max_len and not max_size:
+            # No limit, a dict will do fine.
+            new_cache = {}
+        elif max_len is not None and max_len < 0:
+            raise MongitaError("cache size options cannot be negative")
+
+        elif max_size is not None and max_size < 0:
+            raise MongitaError("cache size options cannot be negative")
         
+        else:
+            new_cache = CollectionCache(max_len=max_len, max_size=max_size)
+
+        self[key] = new_cache
+        return new_cache
+
 
 class DiskEngine(Engine):
-    def __init__(self, base_storage_path, cache_size = None):
+    def __init__(self, base_storage_path):
         if not os.path.exists(base_storage_path):
             os.mkdir(base_storage_path)
         self.base_storage_path = base_storage_path
-        self.cache_size = cache_size if cache_size is not None else math.inf
-        self._cache = Cache(engine = self)
+        self._cache = EngineCache(engine = self)
         self._collection_fhs = {}
         self._metadata = {}
         self._file_attrs = collections.defaultdict(dict)
@@ -100,11 +100,11 @@ class DiskEngine(Engine):
         self.lock = threading.RLock()
 
     @staticmethod
-    def create(base_storage_path, cache_size = None):
+    def create(base_storage_path):
         if base_storage_path in DISK_ENGINE_INCUMBENTS:
             DISK_ENGINE_INCUMBENTS[base_storage_path].close()
             return DISK_ENGINE_INCUMBENTS[base_storage_path]
-        de = DiskEngine(base_storage_path, cache_size = cache_size)
+        de = DiskEngine(base_storage_path)
         DISK_ENGINE_INCUMBENTS[base_storage_path] = de
         return de
 
@@ -358,7 +358,7 @@ class DiskEngine(Engine):
             os.makedirs(full_loc)
 
     def close(self):
-        self._cache = Cache(engine = self)
+        self._cache = EngineCache(engine = self)
         self._metadata = {}
         self._file_attrs = {}
         for fh in self._collection_fhs.values():
