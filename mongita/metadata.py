@@ -43,8 +43,8 @@ class CollectionMetadata(TypedDict):
 class StorageEngineOptions(TypedDict):
     """Typing for collection metadata"""
 
-    mongita: MongitaOptions
-    "Storage engines for mongita"
+    mongitaDisk: MongitaOptions
+    "Storage engines for mongita disk clients"
 
 
 _DEFAULT_CollectionMetadata: CollectionMetadata = {
@@ -146,7 +146,7 @@ def merge_metadata(old: CollectionMetadata, new: CollectionMetadata) -> Collecti
     return old
 
 
-def get_option(option, *location, default = None):
+def get_option(option: dict, *location: list[str], default = None):
     """
     Get a value from a nested dict, returning a default value if a key is missing.
     """
@@ -161,3 +161,16 @@ def get_option(option, *location, default = None):
 
     else:
         return option.get(location[0], default)
+
+def set_option(option: dict, value, *location: list[str]):
+    """
+    Set a value into a nested dict.
+    """
+    if len(location) == 1:
+        option[location[0]] = value
+    
+    else:
+        if location[0] not in option:
+            option[location[0]] = {}
+
+        set_option(option[location[0]], value, *location[1:])

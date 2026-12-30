@@ -1,5 +1,6 @@
 import abc
 
+from ..metadata import MongitaOptions
 
 class Engine(abc.ABC):
     @abc.abstractmethod
@@ -70,6 +71,13 @@ class Engine(abc.ABC):
         :rtype: bool
 
         Prepare a path. Only used by local_engine
+        """
+
+    def update_metadata_options(self, collection: str, options: MongitaOptions):
+        """
+        Update the metadata options of a collection (if possible).
+        
+        Note that not all metadata options can be updated, any that cannot will be silently ignored.
         """
 
     @abc.abstractmethod

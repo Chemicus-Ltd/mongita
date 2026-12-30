@@ -641,7 +641,7 @@ class Collection():
                   'initialize_ordered_bulk_op', 'group', 'count', 'insert', 'save',
                   'update', 'remove', 'find_and_modify', 'ensure_index']
 
-    def __init__(self, collection_name, database, write_concern=None, read_concern=None):
+    def __init__(self, collection_name, database, write_concern=None, read_concern=None, storageEngine: StorageEngineOptions = None):
         self.name = collection_name
         self.database = database
         self._write_concern = write_concern or WriteConcern()
@@ -649,6 +649,9 @@ class Collection():
         self._engine = database._engine
         self._existence_verified = False
         self._base_location = f'{database.name}.{collection_name}'
+
+        if storageEngine:
+            self.__create(storageEngine=storageEngine)
 
     def __repr__(self):
         return "Collection(%s, %r)" % (repr(self.database), self.name)
@@ -681,13 +684,18 @@ class Collection():
     def with_options(self, **kwargs):
         write_concern = kwargs.pop('write_concern', None)
         read_concern = kwargs.pop('read_concern', None)
+        storageEngine = kwargs.pop('storageEngine', None)
 
         if kwargs:
             raise MongitaNotImplementedError("The method 'with_options' doesn't yet "
                                              "accept %r" % kwargs)
-        return Collection(self.name, self.database,
-                          write_concern=write_concern,
-                          read_concern=read_concern)
+
+        coll = Collection(self.name, self.database,
+            write_concern=write_concern,
+            read_concern=read_concern,
+            storageEngine = storageEngine)
+
+        return coll
 
     def __create(self, *, storageEngine: StorageEngineOptions = None):
         """
@@ -699,11 +707,20 @@ class Collection():
             return
         with self._engine.lock:
             if not self._engine.get_metadata(self._base_location):
+                # No current metadata, create fresh.
                 self._engine.create_path(self._base_location)
                 metadata = copy.deepcopy(_DEFAULT_METADATA)
-                metadata['options'] = merge_metadata(metadata['options'], (storageEngine if storageEngine is not None else {}).get('mongita', {}))
+                metadata['options'] = merge_metadata(metadata['options'], (storageEngine if storageEngine is not None else {}).get('mongitaDisk', {}))
                 metadata = MetaStorageObject(metadata)
                 assert self._engine.put_metadata(self._base_location, metadata)
+
+            elif storageEngine:
+                # We already have metadata, but we have some new options. Ask the engine to update if we can.
+                self._engine.update_metadata_options(
+                    self._base_location,
+                    storageEngine.get('mongitaDisk', {})
+                )
+
             self.database.__create(self.name)
         self._existence_verified = True
 
