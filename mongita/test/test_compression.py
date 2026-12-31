@@ -3,8 +3,12 @@ from timeit import default_timer as timer
 import pytest
 import math
 import shutil
+import sys
+import importlib
 
+import mongita
 from mongita.compression import zstd
+from mongita.errors import MongitaError
 from mongita.test.util import TEST_DOCS, get_client, MongitaClientDisk
 
 
@@ -16,13 +20,62 @@ LARGE_TEST_DOCS = [{
 } for doc in TEST_DOCS]
 
 
+@pytest.fixture
+def missing_alg(module, monkeypatch):
+    monkeypatch.setitem(sys.modules, module, None)
+    mongita.compression = importlib.reload(mongita.compression)
+    yield
+
+    # Undo.
+    monkeypatch.undo()
+    mongita.compression = importlib.reload(mongita.compression)
+
+
+@pytest.mark.parametrize('alg, module', [
+    ["zlib", "zlib"],
+    ["bz2", "bz2"],
+    ["zstd", "compression.zstd"],
+    ["lzma", "lzma"]
+])
+def test_missing_compress(tmpdir, alg, missing_alg):
+    with pytest.raises(MongitaError):
+        disk_client, coll = get_client(MongitaClientDisk, tmpdir, {'compression': {'index': {'alg': alg}, 'body': {'alg': alg}}})
+        coll.insert_many(LARGE_TEST_DOCS)
+
+
+@pytest.mark.parametrize('alg, module', [
+    ["zlib", "zlib"],
+    ["bz2", "bz2"],
+    ["zstd", "compression.zstd"],
+    ["lzma", "lzma"]
+])
+def test_missing_decompress(tmpdir, alg, module, monkeypatch):
+    client, coll = get_client(MongitaClientDisk, tmpdir, {'compression': {'body': {'alg': alg}}})
+    coll.insert_many(LARGE_TEST_DOCS)
+
+    # Now remove compression.
+    monkeypatch.setitem(sys.modules, module, None)
+    try:
+        mongita.compression = importlib.reload(mongita.compression)
+
+        # Get a new client
+        client, coll = get_client(MongitaClientDisk, tmpdir)
+        # Now search.
+        with pytest.raises(MongitaError):
+            coll.find_one({'name': LARGE_TEST_DOCS[0]['name']})
+
+    finally:
+        monkeypatch.undo()
+        mongita.compression = importlib.reload(mongita.compression)
+
+
 @pytest.mark.parametrize('alg', ["zlib", "bz2", "zstd", "lzma"])
 def test_size(tmpdir, alg):
     """Does enabling compression reduce the on-disk size of the DB?"""
     disk_client, coll = get_client(MongitaClientDisk, tmpdir / "disk")
-    compressed_client, compressed_coll = get_client(MongitaClientDisk, tmpdir / "compressed", {'compression': {'index': {'alg': 'zlib'}, 'body': {'alg': 'zlib'}}})
-    compressed_index_client, compressed_index_coll = get_client(MongitaClientDisk, tmpdir / "index", {'compression': {'index': {'alg': 'zlib'}, 'body': None}})
-    compressed_body_client, compressed_body_coll = get_client(MongitaClientDisk, tmpdir / "body", {'compression': {'index': None, 'body': {'alg': 'zlib'}}})
+    compressed_client, compressed_coll = get_client(MongitaClientDisk, tmpdir / "compressed", {'compression': {'index': {'alg': alg}, 'body': {'alg': alg}}})
+    compressed_index_client, compressed_index_coll = get_client(MongitaClientDisk, tmpdir / "index", {'compression': {'index': {'alg': alg}, 'body': None}})
+    compressed_body_client, compressed_body_coll = get_client(MongitaClientDisk, tmpdir / "body", {'compression': {'index': None, 'body': {'alg': alg}}})
 
     for _coll in [coll, compressed_coll, compressed_index_coll, compressed_body_coll]:
         _coll.create_index('name')
@@ -40,9 +93,9 @@ def test_size(tmpdir, alg):
 
 
 @pytest.mark.parametrize('alg, levels', [
-    ["bz2",  [1,4, 7, None]],
-    ["lzma", [1, 2, 3, None]],
-    ["zlib", [1,4, None, 9]],
+    ["bz2",  [1, 4, 7, None]],
+    ["lzma", [1, 2, 4, None]],
+    ["zlib", [1, 4, None, 9]],
     ["zstd", [level for level in range(*zstd.CompressionParameter.bounds(zstd.CompressionParameter.compression_level), 4) if level > -10 and level < 11] if zstd else []],
 ])
 def test_level(tmpdir, alg, levels):

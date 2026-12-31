@@ -36,6 +36,7 @@ TEST_DOCS = [
                 {'name': 'Indian grey mongoose', 'family': 'Herpestidae'},
                 {'name': 'Egyptian mongoose', 'family': 'Herpestidae'},
                 {'name': 'Common slender mongoose', 'family': 'Herpestidae'},
+                "Some Junk",
                 {'name': 'Cape grey mongoose', 'family': 'Herpestidae'},
                 {'name': 'Somalian slender mongoose', 'family': 'Herpestidae'},
                 {'name': 'Angolan slender mongoose', 'family': 'Herpestidae'},
@@ -125,7 +126,7 @@ TEST_DOCS = [
 def mongita_test_dir(tmpdir):
     return tmpdir
 
-def get_client(client_class, pth, coll_options = None):
+def get_client(client_class, pth, coll_options = None, get_coll = True):
     if isinstance(client_class, tuple):
         client_class, coll_options = client_class
     
@@ -142,8 +143,12 @@ def get_client(client_class, pth, coll_options = None):
 
     if coll_options:
         client.db.create_collection('snake_hunter', storageEngine = {'mongitaDisk': coll_options})
+
+    if get_coll:
+        coll = client.db.snake_hunter
+    else:
+        coll = None
     
-    coll = client.db.snake_hunter
     return client, coll
 
 @pytest.fixture

@@ -872,8 +872,6 @@ class Collection():
             return None
         
         doc = self._engine.get_doc(self.full_name, doc_id)
-        if not doc:
-            return None
 
         if projection or not shallow:
             # Create a clone if we're using a projection map, or

@@ -32,6 +32,8 @@ def test_find_one(multi_database):
     with pytest.raises(errors.PyMongoError):
         coll.find_one({5: 'hi'})
 
+    assert coll.find_one({'name': 'nothing at all'}) is None
+
     # comparison by dictionary is actually fine
     assert not coll.find_one({'weight': {'bigger': 7}})
 

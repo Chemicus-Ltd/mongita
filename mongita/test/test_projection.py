@@ -134,7 +134,7 @@ def test_inclusive_nest(multi_database, find_func, projection):
     assert doc['attrs']['species'] == TEST_DOCS[0]['attrs']['species']
     assert doc['attrs']['dimensions']['height'] == TEST_DOCS[0]['attrs']['dimensions']['height']
     # Doc(s) in list.
-    assert len(doc['attrs']['relatives']) == len(TEST_DOCS[0]['attrs']['relatives'])
+    assert len(doc['attrs']['relatives']) == len(TEST_DOCS[0]['attrs']['relatives']) -1
     assert set(doc['attrs']['relatives'][0].keys()) == {'family'}
 
 
@@ -260,7 +260,11 @@ def test_exclusive(multi_database, find_func):
         find_func,
         {'name': TEST_DOCS[0]['name']},
         # What would we not like back from the DB?
-        {'kingdom': 0}
+        {
+            'kingdom': 0,
+            # This doesn't exist, but we don't want it anyway.
+            'MADE_UP': 0
+        }
     )
 
     # Do we get only what we asked for (and _id, which is included by default.)

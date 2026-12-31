@@ -53,7 +53,7 @@ class MetaStorageObject(dict):
         if as_bson:
             if 'indexes' in self:
                 # Are we using compression?
-                compression = self.get('options',{}).get('compression', {}).get('index', None)
+                compression = get_option(self, 'options', 'compression', 'index')
                 swap = {}
                 self_indexes = self['indexes']
 
@@ -95,7 +95,7 @@ class MetaStorageObject(dict):
         if 'indexes' in self:
 
             # Are we using compression?
-            compression = self.get('options',{}).get('compression', {}).get('index', None)
+            compression = get_option(self, 'options', 'compression', 'index')
             if compression:
                 self['indexes'] = bson.decode(decompress(self['indexes'], compression))
 

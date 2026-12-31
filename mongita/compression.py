@@ -1,9 +1,8 @@
 """Code for handling data compression."""
-from typing import Union, Literal
-from typing_extensions import TypedDict
+from typing import Union
 
 from .errors import MongitaError
-from .options import CompressionOptions
+from .options import CompressionOptions, get_option
 
 # Compression algorithms might not be available
 try:
@@ -33,21 +32,11 @@ ALGORITHMS = {
 
 
 def get_compression(options: Union[None, CompressionOptions], key = 'body'):
-    if options is None:
-        return None
-
-    if options.get('compression', {}).get(key, None) is None:
-        return None
-
-    return options['compression'][key]['alg']
+    return get_option(options, 'compression', key, 'alg')
 
 
-def compress(data: Union[bytes,bytearray], options: Union[None, CompressionOptions] = None):
+def compress(data: Union[bytes,bytearray], options: CompressionOptions):
     """"""
-    if not options:
-        # Nothing to do.
-        return data
-
     if not ALGORITHMS[options['alg']]['module']:
         raise MongitaError("Cannot compress data with {} algorithm, the {} package is not available".format(options['alg'], options['alg']))
 
@@ -58,12 +47,8 @@ def compress(data: Union[bytes,bytearray], options: Union[None, CompressionOptio
     return ALGORITHMS[options['alg']]['module'].compress(data, **kwargs)
 
 
-def decompress(data: Union[bytes,bytearray], options: Union[None, CompressionOptions] = None):
+def decompress(data: Union[bytes,bytearray], options: CompressionOptions):
     """"""
-    if not options:
-        # Nothing to do.
-        return data
-
     if not ALGORITHMS[options['alg']]['module']:
         raise MongitaError("Cannot decompress data with {} algorithm, the {} package is not available".format(options['alg'], options['alg']))
     

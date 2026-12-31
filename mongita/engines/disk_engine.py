@@ -93,7 +93,7 @@ class DiskEngine(Engine):
             pass
 
         metadata = self.get_metadata(collection)
-        compressed = metadata.get('options', {}).get('compression', {}).get('body', None)
+        compressed = get_option(metadata, 'options', 'compression', 'body')
 
         pos = self._get_file_attrs(collection)[str(doc_id)]
         fh = self._get_coll_fh(collection)
@@ -120,7 +120,7 @@ class DiskEngine(Engine):
         self._cache[itrn(collection)][itrn(doc_id)] = doc
 
         metadata = self.get_metadata(collection)
-        compressed = metadata.get('options', {}).get('compression', {}).get('body', None)
+        compressed = get_option(metadata, 'options', 'compression', 'body')
 
         if not compressed:
             encoded_doc = bson.encode(doc)

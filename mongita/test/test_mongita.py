@@ -125,6 +125,18 @@ def test_get_collection(multi_database):
 
 
 @pytest.mark.parametrize('multi_database', CLIENTS, indirect=True)
+def test_create_collection(multi_database):
+    client, coll, imr = multi_database
+
+    # Can we create a new collection?
+    assert client.db.create_collection('snake_hunter2')
+
+    # But not an existing one.
+    with pytest.raises(errors.MongitaError):
+        client.db.create_collection(coll.name)
+
+
+@pytest.mark.parametrize('multi_database', CLIENTS, indirect=True)
 def test_database(multi_database):
     client, coll, imr = multi_database
     db = client.db
@@ -221,6 +233,13 @@ def test_empty_client(empty_database):
     assert client.list_database_names() == []
     assert client.db.list_collection_names() == []
     assert client.db.coll.count_documents({}) == 0
+
+
+# def test_list_databases(tmpdir):
+#     client
+
+def test_client_host_list(tmpdir):
+    MongitaClientDisk([tmpdir])
 
 
 def test_bad_import():
@@ -351,7 +370,7 @@ def test_list_dbs_collections(empty_database, tmpdir):
     client.db.coll.insert_one({'test': 'test'})
     client.close()
 
-    client, _ = get_client(type(client), tmpdir)
+    client, _ = get_client(type(client), tmpdir, get_coll = False)
     if isinstance(client, MongitaClientMemory):
         assert len(list(client.list_databases())) == 0
         assert len(list(client.db.list_collections())) == 0

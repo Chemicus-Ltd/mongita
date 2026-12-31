@@ -74,12 +74,8 @@ class Projection:
                 doc[key] = self._project_inclusive(doc.get(key, {}), _projection =_projection[key])
                 continue
 
-            try:
-                if key not in _projection:
-                    del doc[key]
-
-            except KeyError:
-                pass
+            if key not in _projection:
+                del doc[key]
 
         if _id and self.include_id:
             doc['_id'] = _id
