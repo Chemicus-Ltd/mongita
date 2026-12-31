@@ -176,7 +176,7 @@ To limit the maximum size of the memory cache, specify a `mongitaDisk.cache.max`
 from mongita import MongitaClientDisk
 db = MongitaClientDisk(PATH)
 # Create a new collection, raises an Exception of the collection already exists.
-coll = db.create_collection(COLL_NAME, storageEngine = {
+coll = db.create_collection('mongoose_collection', storageEngine = {
     'mongitaDisk': {
         'cache': {
             # Limit the memory cache for this collection to 100 documents.
@@ -192,7 +192,7 @@ If the collection in question already exists (or if you're not sure if it exists
 from mongita import MongitaClientDisk
 db = MongitaClientDisk(PATH)
 # Fetch a collection, even if it does not exist yet.
-coll = db.create_collection(COLL_NAME, storageEngine = {
+coll = db.create_collection('mongoose_collection', storageEngine = {
     'mongitaDisk': {
         'cache': {
             # Limit the memory cache for this collection to 100 documents.
@@ -201,6 +201,27 @@ coll = db.create_collection(COLL_NAME, storageEngine = {
     }
 })
 ```
+
+As does `mongita.Collection.with_options()`, which can be used to explicitly change the cache size for an existing collection:
+
+```python
+from mongita import MongitaClientDisk
+db = MongitaClientDisk(PATH)
+# Retrieve a collection
+coll = db.mongoose_collection
+# Get a clone, changing some settings.
+coll2 = coll.with_options(storageEngine = {
+    'mongitaDisk': {
+        'cache': {
+            # Change the cache size
+            'max': 1000
+        }
+    }
+})
+
+```
+
+Note that although `with_options()` returns a new Collection object, all Collection objects referring to the same underlying collection with use the same cache settings, as the cache is managed internally by the underlying storage engine.
 
 
 ### Data compression
@@ -214,7 +235,7 @@ The data compression used for the body of the database and for the indexes can b
 ```python
 from mongita import MongitaClientDisk
 db = MongitaClientDisk(PATH)
-coll = db.create_collection(COLL_NAME, storageEngine = {
+coll = db.create_collection('mongoose_collection', storageEngine = {
     'mongitaDisk': {
         'compression': {
             'index': {
@@ -238,7 +259,7 @@ Note that there is no requirement to use the same compression algorithm for both
 ```python
 from mongita import MongitaClientDisk
 db = MongitaClientDisk(PATH)
-coll = db.create_collection(COLL_NAME, storageEngine = {
+coll = db.create_collection('mongoose_collection', storageEngine = {
     'mongitaDisk': {
         'compression': {
             # No index compression
