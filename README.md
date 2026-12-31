@@ -192,7 +192,7 @@ If the collection in question already exists (or if you're not sure if it exists
 from mongita import MongitaClientDisk
 db = MongitaClientDisk(PATH)
 # Fetch a collection, even if it does not exist yet.
-coll = db.create_collection('mongoose_collection', storageEngine = {
+coll = db.get_collection('mongoose_collection', storageEngine = {
     'mongitaDisk': {
         'cache': {
             # Limit the memory cache for this collection to 100 documents.
