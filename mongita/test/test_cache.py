@@ -1,7 +1,7 @@
 import pytest
 
-from mongita.test.util import TEST_DOCS, get_client, MongitaClientDisk
-from mongita.errors import MongitaError
+from mongita.test.util import TEST_DOCS, get_client, MongitaClientDisk, MongitaClientMemory
+from mongita.errors import MongitaError, OperationFailure
 
 LONG_TEST_DOCS = (TEST_DOCS * 50)[:100]
 
@@ -88,3 +88,21 @@ def test_negative(tmpdir):
         coll.insert_many(TEST_DOCS)
 
 
+def test_memory_cache():
+    """Can we also use a cache limit in the in-memory cache?"""
+    client = MongitaClientMemory()
+    coll = client.db.get_collection('snake_hunter', storageEngine = {'mongitaMemory': {'cache': {'max': 50}}})
+
+    # This should be fine.
+    coll.insert_many(LONG_TEST_DOCS[:25])
+    assert len(coll.database._engine._cache[coll.full_name]) == 25
+
+    # And this.
+    coll.insert_many(LONG_TEST_DOCS[:25])
+    assert len(coll.database._engine._cache[coll.full_name]) == 50
+
+    # But now we should be in trouble
+    with pytest.raises(MongitaError):
+        coll.insert_many(LONG_TEST_DOCS[:25])
+
+    assert len(coll.database._engine._cache[coll.full_name]) == 50

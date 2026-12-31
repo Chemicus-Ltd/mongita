@@ -14,7 +14,7 @@ class MemoryEngine(Engine):
 
     def __init__(self, strict=False):
         self._strict = strict
-        self._cache = EngineCache(engine = self)
+        self._cache = EngineCache(engine = self, raise_on_limit = True)
         self._metadata = {}
         self.lock = threading.RLock()
 

@@ -1,7 +1,7 @@
 import abc
 
 from ..metadata import MongitaOptions, get_option, set_option
-from ..errors import MongitaError, MongitaNotImplementedError
+from ..errors import MongitaError, MongitaNotImplementedError, OperationFailure
 
 
 class CollectionCache(dict):
@@ -11,13 +11,14 @@ class CollectionCache(dict):
     Once the given limit has been exceeded, the oldest (last accessed/inserted) will be removed.
     """
     
-    def __init__(self, *args, max_len: int = None, max_size: int = None, **kwargs):
+    def __init__(self, *args, max_len: int = None, max_size: int = None, raise_on_limit = False, **kwargs):
         self.max_len = max_len
         self.max_size = max_size
+        self.raise_on_limit = raise_on_limit
         super().__init__(*args, **kwargs)
 
     @classmethod
-    def from_current(self, current: dict = None, max_len: int = None, max_size: int = None):
+    def from_current(self, current: dict = None, max_len: int = None, max_size: int = None, raise_on_limit = None):
         """"""
         if not max_len and not max_size:
             # No limit, a dict will do fine.
@@ -36,11 +37,13 @@ class CollectionCache(dict):
             # Just adjust.
             current.max_size = max_size
             current.max_len = max_len
+            if raise_on_limit is not None:
+                current.raise_on_limit = raise_on_limit
             current.trim()
             new_cache = current
         
         else:
-            new_cache = self(current if current else {}, max_len=max_len, max_size=max_size)
+            new_cache = self(current if current else {}, max_len=max_len, max_size=max_size, raise_on_limit=raise_on_limit)
 
         return new_cache
         
@@ -55,14 +58,19 @@ class CollectionCache(dict):
     def __setitem__(self, key, value):
         # Always insert at the end.
         self.pop(key, None)
+        # Trim now so we don't go over if we're already at max.
+        self.trim(1)
         super().__setitem__(key, value)
-        
-        self.trim()
 
-    def trim(self):
-        """"""
+    def trim(self, extra: int = 0):
+        """
+        Reduce the size of the cache.
+        """
         if self.max_len is not None:
-            if len(self) > self.max_len:
+            if (len(self) + extra) > self.max_len:
+                if self.raise_on_limit:
+                    raise OperationFailure("Cannot insert doc; the internal memory cache is full")
+
                 # We've grown too large, shrink back down.
                 while (len(self) * 1.1) > self.max_len:
                     del self[next(iter(self))]
@@ -72,8 +80,9 @@ class EngineCache(dict):
 
     _engine: "Engine"
 
-    def __init__(self, *args, engine: "Engine", **kwargs):
+    def __init__(self, *args, engine: "Engine", raise_on_limit = False, **kwargs):
         self._engine = engine
+        self.raise_on_limit = raise_on_limit
         super().__init__(*args, **kwargs)
 
     def __missing__(self, key):
@@ -86,7 +95,7 @@ class EngineCache(dict):
         max_len = get_option(metadata, 'options', 'cache', 'max')
         max_size = get_option(metadata, 'options', 'cache', 'size')
 
-        new_cache = CollectionCache.from_current(max_len=max_len, max_size=max_size)
+        new_cache = CollectionCache.from_current(max_len=max_len, max_size=max_size, raise_on_limit=self.raise_on_limit)
 
         self[key] = new_cache
         return new_cache
