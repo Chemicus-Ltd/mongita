@@ -141,7 +141,7 @@ def get_client(client_class, pth, coll_options = None):
         pytest.skip("zstd is not available before Python 3.14")
 
     if coll_options:
-        client.db.create_collection('snake_hunter', coll_options)
+        client.db.create_collection('snake_hunter', storageEngine = {'mongitaDisk': coll_options})
     
     coll = client.db.snake_hunter
     return client, coll
@@ -150,21 +150,27 @@ def get_client(client_class, pth, coll_options = None):
 def empty_database(request, mongita_test_dir):
     client, coll = get_client(request.param, mongita_test_dir)
     assert coll.count_documents({}) == 0
-    return client, coll
+    yield client, coll
+
+    client.close()
 
 @pytest.fixture
 def single_database(request, mongita_test_dir):
     client, coll = get_client(request.param, mongita_test_dir)
     ior = coll.insert_one(TEST_DOCS[0])
     assert '_id' not in TEST_DOCS[0]
-    return client, coll, ior
+    yield client, coll, ior
+
+    client.close()
 
 @pytest.fixture
 def multi_database(request, mongita_test_dir):
     client, coll = get_client(request.param, mongita_test_dir)
     imr = coll.insert_many(TEST_DOCS)
     assert not any(['_id' in d for d in TEST_DOCS])
-    return client, coll, imr
+    yield client, coll, imr
+
+    client.close()
 
 @pytest.fixture
 def existing_database(request, mongita_test_dir):
@@ -177,7 +183,8 @@ def existing_database(request, mongita_test_dir):
     client = MongitaClientDisk(mongita_test_dir)
     coll = client.db.snake_hunter
 
-    return client, coll
+    yield client, coll
+    client.close()
 
 
 CLIENTS = [

@@ -3,12 +3,12 @@ import bson
 from .collection import Collection
 from .command_cursor import CommandCursor
 from .common import support_alert, ok_name, MetaStorageObject
-from .errors import MongitaNotImplementedError, InvalidName
-from .metadata import Collection_options
+from .errors import MongitaNotImplementedError, InvalidName, DuplicateKeyError
+from .options import StorageEngineOptions
 
 
 class Database():
-    UNIMPLEMENTED = ['aggregate', 'codec_options', 'command', 'dereference', 'get_collection', 'next', 'profiling_info', 'profiling_level', 'read_concern', 'read_preference', 'set_profiling_level', 'validate_collection', 'watch', 'with_options', 'write_concern']
+    UNIMPLEMENTED = ['aggregate', 'codec_options', 'command', 'dereference', 'next', 'profiling_info', 'profiling_level', 'read_concern', 'read_preference', 'set_profiling_level', 'validate_collection', 'watch', 'with_options', 'write_concern']
     DEPRECATED = ['add_son_manipulator', 'add_user', 'authenticate', 'collection_names', 'current_op', 'error', 'eval', 'incoming_copying_manipulators', 'incoming_manipulators', 'last_status', 'logout', 'outgoing_copying_manipulators', 'outgoing_manipulators', 'previous_error', 'remove_user', 'reset_error_history', 'system_js', 'SystemJS']
 
     def __init__(self, db_name, client):
@@ -58,20 +58,20 @@ class Database():
         assert self._engine.put_metadata(self._base_location, metadata)
         self.client.__create(self.name)
 
-    def __new_collection(self, coll_name: str, options: Collection_options = None, soft = True):
+    def __new_collection(self, coll_name: str, *, write_concern=None, read_concern=None, storageEngine: StorageEngineOptions = None, soft = True):
         """Get a new collection object"""
         if not ok_name(coll_name):
             raise InvalidName("Collection cannot be named %r." % coll_name)
         
-        coll = Collection(coll_name, self)
-        if not soft:
-            coll._Collection__create(options)
+        coll = Collection(coll_name, self, write_concern = write_concern, read_concern=read_concern)
+        if not soft or storageEngine:
+            coll._Collection__create(storageEngine = storageEngine)
         
         self._cache[coll_name] = coll
         return coll
 
     @support_alert
-    def create_collection(self, name: str, options: Collection_options = None):
+    def create_collection(self, name: str, *, write_concern=None, read_concern=None, storageEngine: StorageEngineOptions = None):
         """
         Create a new collection.
 
@@ -81,7 +81,27 @@ class Database():
         to the new collection (to enable data compression, for example). Note that calling
         create_collection() with a collection name that already exists does nothing.
         """
-        return self.__new_collection(name, options = options, soft = False)
+        if name in self.list_collection_names():
+            raise DuplicateKeyError("Collection {} already exists; try get_collection({}) instead".format(name, name))
+        
+        return self.__new_collection(name, storageEngine = storageEngine, soft = False)
+
+    @support_alert
+    def get_collection(self, name: str, *, write_concern=None, read_concern=None, storageEngine: StorageEngineOptions = None):
+        """"""
+        if name in self._cache:
+            if write_concern or read_concern or storageEngine:
+                # TODO: Should we also update the cached collection?
+                # TODO: Should we even be caching collections?!
+                coll = self._cache[name].with_options(write_concern=write_concern, read_concern=read_concern, storageEngine=storageEngine)
+
+            else:
+                coll = self._cache[name]
+
+        else:
+            coll = self.__new_collection(name, write_concern=write_concern, read_concern=read_concern, storageEngine=storageEngine)
+
+        return coll
 
     @support_alert
     def list_collection_names(self):

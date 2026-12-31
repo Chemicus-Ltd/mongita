@@ -6,34 +6,28 @@ from typing import Union, Literal
 from typing_extensions import TypedDict
 
 
-from .compression import Compression_options, compress, decompress
+from .compression import compress, decompress
+from .options import MongitaOptions, get_option, set_option
 
-class Collection_options(TypedDict):
-    """Options for a collection."""
-    class Compression(TypedDict):
-        index: Union[Compression_options,None]
-        "Compression for all indexes. We may offer per-index compression in the future."
-        body: Union[Compression_options,None]
-        "Compression for the main DB engine."
-
-    compression: Compression
-    "Compression options."
-
-class Collection_metadata(TypedDict):
+class CollectionMetadata(TypedDict):
     """Typing for collection metadata"""
     indexes: dict
     "Indices of this collection."
     _id: str
     "Unique ID of this collection."
-    options: Collection_options
+    options: MongitaOptions
     "Options specific to this collection."
 
 
-_DEFAULT_COLLECTION_METADATA: Collection_metadata = {
+_DEFAULT_CollectionMetadata: CollectionMetadata = {
     'options': {
         'compression': {
             'index': None,
             'body': None
+        },
+        'cache': {
+            'max': None,
+            'size': None
         }
     },
     'indexes': {},
@@ -111,7 +105,7 @@ class MetaStorageObject(dict):
                 self['indexes'][idx_key]['idx'] = sortedcontainers.SortedDict(idx)
 
 
-def merge_metadata(old: Collection_metadata, new: Collection_metadata) -> Collection_metadata:
+def merge_metadata(old: CollectionMetadata, new: CollectionMetadata) -> CollectionMetadata:
     """"""
     for key, new_value in new.items():
         old_value = old.get(key, {})

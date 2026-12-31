@@ -8,18 +8,23 @@ from sys import intern as itrn
 import bson
 
 from ..common import MetaStorageObject, secure_filename
-from .engine_common import Engine
+from .engine_common import Engine, EngineCache, CollectionCache
 from ..compression import compress, decompress
+from ..metadata import get_option, set_option, MongitaOptions
+
 
 DISK_ENGINE_INCUMBENTS = {}
 
 
 class DiskEngine(Engine):
+
+    OPTIONS_KEY: str = 'mongitaDisk'
+
     def __init__(self, base_storage_path):
         if not os.path.exists(base_storage_path):
             os.mkdir(base_storage_path)
         self.base_storage_path = base_storage_path
-        self._cache = collections.defaultdict(dict)
+        self._cache = EngineCache(engine = self)
         self._collection_fhs = {}
         self._metadata = {}
         self._file_attrs = collections.defaultdict(dict)
@@ -237,6 +242,7 @@ class DiskEngine(Engine):
             self._set_file_attrs(collection, doc_id, pos)
             pos += len(encoded_doc)
         fh.truncate()
+    
 
     def put_metadata(self, collection, metadata):
         self._metadata[itrn(collection)] = metadata
@@ -285,7 +291,7 @@ class DiskEngine(Engine):
             os.makedirs(full_loc)
 
     def close(self):
-        self._cache = collections.defaultdict(dict)
+        self._cache = EngineCache(engine = self)
         self._metadata = {}
         self._file_attrs = {}
         for fh in self._collection_fhs.values():

@@ -61,3 +61,22 @@ def test_level(tmpdir, alg, levels):
         last_size = disk_size
         
         shutil.rmtree(Path(tmpdir / str(level)))
+
+
+def test_change_level(tmpdir):
+    """Can we change the compression level of a collection?"""
+    constant_client, constant_coll = get_client(MongitaClientDisk, tmpdir / "constant", {'compression': {'index': {'alg': 'zlib', 'level': 1}, 'body': {'alg': 'zlib', 'level': 1}}})
+    variable_client, variable_coll = get_client(MongitaClientDisk, tmpdir / "variable", {'compression': {'index': {'alg': 'zlib', 'level': 1}, 'body': {'alg': 'zlib', 'level': 1}}})
+
+    for _coll in [constant_coll, variable_coll]:
+        _coll.create_index('name')
+        _coll.create_index('family')
+        _coll.insert_many(LARGE_TEST_DOCS * 100)
+
+    variable_coll = variable_client.db.get_collection(variable_coll.name, storageEngine = {'mongitaDisk': {'compression': {'index': {'level': 9}, 'body': {'level': 9}}}})
+    for _coll in [constant_coll, variable_coll]:
+        _coll.insert_many(LARGE_TEST_DOCS * 100)
+
+    constant_size = sum(file.stat().st_size for file in Path(tmpdir / "constant").rglob('*'))
+    variable_size = sum(file.stat().st_size for file in Path(tmpdir / "variable").rglob('*'))
+    assert constant_size > variable_size
