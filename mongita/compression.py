@@ -3,6 +3,7 @@ from typing import Union, Literal
 from typing_extensions import TypedDict
 
 from .errors import MongitaError
+from .options import CompressionOptions
 
 # Compression algorithms might not be available
 try:
@@ -31,18 +32,7 @@ ALGORITHMS = {
 }
 
 
-class Compression_options(TypedDict):
-    "Options for controlling data compression."
-
-    type: int
-    "The mongita compression type, for backwards compatibility."
-    alg: Union[Literal["bz2"],Literal["lzma"],Literal["zlib"],Literal["zstd"]]
-    "The compression algorithm."
-    level: Union[int, None]
-    "The compression level, or None to use the default for the algorithm."
-
-
-def get_compression(options: Union[None, Compression_options], key = 'body'):
+def get_compression(options: Union[None, CompressionOptions], key = 'body'):
     if options is None:
         return None
 
@@ -52,7 +42,7 @@ def get_compression(options: Union[None, Compression_options], key = 'body'):
     return options['compression'][key]['alg']
 
 
-def compress(data: Union[bytes,bytearray], options: Union[None, Compression_options] = None):
+def compress(data: Union[bytes,bytearray], options: Union[None, CompressionOptions] = None):
     """"""
     if not options:
         # Nothing to do.
@@ -68,7 +58,7 @@ def compress(data: Union[bytes,bytearray], options: Union[None, Compression_opti
     return ALGORITHMS[options['alg']]['module'].compress(data, **kwargs)
 
 
-def decompress(data: Union[bytes,bytearray], options: Union[None, Compression_options] = None):
+def decompress(data: Union[bytes,bytearray], options: Union[None, CompressionOptions] = None):
     """"""
     if not options:
         # Nothing to do.

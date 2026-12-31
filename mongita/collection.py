@@ -16,7 +16,8 @@ from .read_concern import ReadConcern
 from .results import InsertOneResult, InsertManyResult, DeleteResult, UpdateResult
 from .write_concern import WriteConcern
 from .projection import Projection
-from .metadata import _DEFAULT_CollectionMetadata as _DEFAULT_METADATA, merge_metadata, StorageEngineOptions
+from .metadata import _DEFAULT_CollectionMetadata as _DEFAULT_METADATA, merge_metadata
+from .options import StorageEngineOptions
 
 
 _SUPPORTED_FILTER_OPERATORS = ('$in', '$eq', '$gt', '$gte', '$lt', '$lte', '$ne', '$nin')
@@ -705,12 +706,19 @@ class Collection():
         """
         if self._existence_verified:
             return
+
+        # Where are our storage engine kept under?
+        options_key = self.database._engine.OPTIONS_KEY
+        
         with self._engine.lock:
             if not self._engine.get_metadata(self._base_location):
                 # No current metadata, create fresh.
                 self._engine.create_path(self._base_location)
                 metadata = copy.deepcopy(_DEFAULT_METADATA)
-                metadata['options'] = merge_metadata(metadata['options'], (storageEngine if storageEngine is not None else {}).get('mongitaDisk', {}))
+                metadata['options'] = merge_metadata(
+                    metadata['options'],
+                    (storageEngine if storageEngine is not None else {}).get(options_key, {})
+                )
                 metadata = MetaStorageObject(metadata)
                 assert self._engine.put_metadata(self._base_location, metadata)
 
@@ -718,7 +726,7 @@ class Collection():
                 # We already have metadata, but we have some new options. Ask the engine to update if we can.
                 self._engine.update_metadata_options(
                     self._base_location,
-                    storageEngine.get('mongitaDisk', {})
+                    storageEngine.get(options_key, {})
                 )
 
             self.database.__create(self.name)

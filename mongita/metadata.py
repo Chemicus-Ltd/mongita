@@ -6,29 +6,8 @@ from typing import Union, Literal
 from typing_extensions import TypedDict
 
 
-from .compression import Compression_options, compress, decompress
-
-class MongitaOptions(TypedDict):
-    """Options for a collection."""
-
-    class Cache(TypedDict):
-        max: Union[int,None]
-        "The maximum number of documents to keep in the cache."
-        size: Union[int, None]
-        "The maximum size of the cache (in bytes)"
-
-    class Compression(TypedDict):
-        index: Union[Compression_options,None]
-        "Compression for all indexes. We may offer per-index compression in the future."
-        body: Union[Compression_options,None]
-        "Compression for the main DB engine."
-
-    
-    cache: Cache
-    "Options for limiting the size of the in-memory cache."
-    compression: Compression
-    "Compression options."
-
+from .compression import compress, decompress
+from .options import MongitaOptions, get_option, set_option
 
 class CollectionMetadata(TypedDict):
     """Typing for collection metadata"""
@@ -38,13 +17,6 @@ class CollectionMetadata(TypedDict):
     "Unique ID of this collection."
     options: MongitaOptions
     "Options specific to this collection."
-
-
-class StorageEngineOptions(TypedDict):
-    """Typing for collection metadata"""
-
-    mongitaDisk: MongitaOptions
-    "Storage engines for mongita disk clients"
 
 
 _DEFAULT_CollectionMetadata: CollectionMetadata = {
@@ -144,33 +116,3 @@ def merge_metadata(old: CollectionMetadata, new: CollectionMetadata) -> Collecti
         old[key] = new_value
 
     return old
-
-
-def get_option(option: dict, *location: list[str], default = None):
-    """
-    Get a value from a nested dict, returning a default value if a key is missing.
-    """
-    if option is None:
-        return default
-    
-    if location[0] not in option:
-        return default
-
-    elif len(location) > 1:
-        return get_option(option[location[0]], *location[1:], default=default)
-
-    else:
-        return option.get(location[0], default)
-
-def set_option(option: dict, value, *location: list[str]):
-    """
-    Set a value into a nested dict.
-    """
-    if len(location) == 1:
-        option[location[0]] = value
-    
-    else:
-        if location[0] not in option:
-            option[location[0]] = {}
-
-        set_option(option[location[0]], value, *location[1:])

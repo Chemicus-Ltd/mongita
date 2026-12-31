@@ -4,7 +4,7 @@ from .collection import Collection
 from .command_cursor import CommandCursor
 from .common import support_alert, ok_name, MetaStorageObject
 from .errors import MongitaNotImplementedError, InvalidName, DuplicateKeyError
-from .metadata import StorageEngineOptions
+from .options import StorageEngineOptions
 
 
 class Database():

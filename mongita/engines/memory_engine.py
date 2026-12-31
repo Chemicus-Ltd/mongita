@@ -2,17 +2,19 @@ import collections
 import itertools
 import threading
 from sys import intern as itrn
-
 import bson
 
 from ..common import MetaStorageObject
-from .engine_common import Engine
+from .engine_common import Engine, EngineCache
 
 
 class MemoryEngine(Engine):
+
+    OPTIONS_KEY: str = 'mongitaMemory'
+
     def __init__(self, strict=False):
         self._strict = strict
-        self._cache = collections.defaultdict(dict)
+        self._cache = EngineCache(engine = self)
         self._metadata = {}
         self.lock = threading.RLock()
 

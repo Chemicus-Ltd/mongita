@@ -6,107 +6,20 @@ import shutil
 import threading
 from sys import intern as itrn
 import bson
-import warnings
 
 from ..common import MetaStorageObject, secure_filename
-from .engine_common import Engine
+from .engine_common import Engine, EngineCache, CollectionCache
 from ..compression import compress, decompress
 from ..metadata import get_option, set_option, MongitaOptions
-from ..errors import MongitaError, MongitaNotImplementedError
 
 
 DISK_ENGINE_INCUMBENTS = {}
 
 
-class CollectionCache(dict):
-    """
-    A dictionary that can only store a limited number of items.
-    
-    Once the given limit has been exceeded, the oldest (last accessed/inserted) will be removed.
-    """
-    
-    def __init__(self, *args, max_len: int = None, max_size: int = None, **kwargs):
-        self.max_len = max_len
-        self.max_size = max_size
-        super().__init__(*args, **kwargs)
-
-    @classmethod
-    def from_current(self, current: dict = None, max_len: int = None, max_size: int = None):
-        """"""
-        if not max_len and not max_size:
-            # No limit, a dict will do fine.
-            new_cache = dict(current) if current else {}
-        
-        elif max_len is not None and max_len < 0:
-            raise MongitaError("cache size options cannot be negative")
-
-        elif max_size is not None and max_size < 0:
-            raise MongitaError("cache size options cannot be negative")
-        
-        elif max_size:
-            raise MongitaNotImplementedError("'mongitaDisk.cache.size' is not implemented yet")
-
-        elif isinstance(current, self):
-            # Just adjust.
-            current.max_size = max_size
-            current.max_len = max_len
-            current.trim()
-            new_cache = current
-        
-        else:
-            new_cache = self(current if current else {}, max_len=max_len, max_size=max_size)
-
-        return new_cache
-        
-    def __getitem__(self, key):
-        value = super().__getitem__(key)
-        
-        # Move the item to the front of the cache.
-        del(self[key])
-        super().__setitem__(key, value)
-        return value
-        
-    def __setitem__(self, key, value):
-        # Always insert at the end.
-        self.pop(key, None)
-        super().__setitem__(key, value)
-        
-        self.trim()
-
-    def trim(self):
-        """"""
-        if self.max_len is not None:
-            if len(self) > self.max_len:
-                # We've grown too large, shrink back down.
-                while (len(self) * 1.1) > self.max_len:
-                    del self[next(iter(self))]
-
-
-class EngineCache(dict):
-
-    _engine: "DiskEngine"
-
-    def __init__(self, *args, engine: "DiskEngine", **kwargs):
-        self._engine = engine
-        super().__init__(*args, **kwargs)
-
-    def __missing__(self, key):
-        """
-        """
-        # No cache for this collection yet, create one.
-        # First, fetch collection metadata so we can decide on cache size (if appropriate).
-        metadata = self._engine.get_metadata(key)
-
-        max_len = get_option(metadata, 'options', 'cache', 'max')
-        max_size = get_option(metadata, 'options', 'cache', 'size')
-
-        new_cache = CollectionCache.from_current(max_len=max_len, max_size=max_size)
-
-        self[key] = new_cache
-        return new_cache
-
-
 class DiskEngine(Engine):
+
+    OPTIONS_KEY: str = 'mongitaDisk'
+
     def __init__(self, base_storage_path):
         if not os.path.exists(base_storage_path):
             os.mkdir(base_storage_path)
@@ -329,38 +242,6 @@ class DiskEngine(Engine):
             self._set_file_attrs(collection, doc_id, pos)
             pos += len(encoded_doc)
         fh.truncate()
-
-
-    def update_metadata_options(self, collection: str, options: MongitaOptions):
-        """
-        Update the metadata options of a collection (if possible).
-        
-        Note that not all metadata options can be updated, any that cannot will be silently ignored.
-        """
-        cur_metadata = self.get_metadata(collection) or {}
-
-        # Only fetch options that are safe to change.
-        for safe_option in [
-            # Compression level only impacts writes (it is determined automatically in reads).
-            ['compression', 'index', 'level'],
-            ['compression', 'body', 'level'],
-            # No impact on stored files.
-            ['cache', 'max'],
-            ['cache', 'size']
-        ]:
-            new_val = get_option(options, *safe_option, default = "NULL")
-            if new_val != "NULL":
-                set_option(cur_metadata, new_val, 'options', *safe_option)
-
-        # Update our cache.
-        if collection in self._cache:
-            self._cache[collection] = CollectionCache.from_current(
-                self._cache[collection],
-                max_len = get_option(options, 'cache', 'max'),
-                max_size = get_option(options, 'cache', 'size'),
-            )
-
-        self.put_metadata(collection, cur_metadata)
     
 
     def put_metadata(self, collection, metadata):
