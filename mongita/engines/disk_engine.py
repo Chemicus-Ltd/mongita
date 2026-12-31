@@ -84,9 +84,9 @@ class CollectionCache(dict):
 
 class EngineCache(dict):
 
-    _engine: DiskEngine
+    _engine: "DiskEngine"
 
-    def __init__(self, *args, engine: DiskEngine, **kwargs):
+    def __init__(self, *args, engine: "DiskEngine", **kwargs):
         self._engine = engine
         super().__init__(*args, **kwargs)
 
