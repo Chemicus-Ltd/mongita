@@ -64,6 +64,23 @@ def test_adjust_down(tmpdir):
     assert len(coll.database._engine._cache[coll.full_name]) <= 25
 
 
+def test_with_options(tmpdir):
+    """Can we use Collection.with_options() to change the cache size?"""
+    client = MongitaClientDisk(tmpdir)
+    coll = client.db.get_collection('snake_hunter', storageEngine = {'mongitaDisk': {'cache': {'max': 50}}})
+    coll.insert_many(LONG_TEST_DOCS)
+
+    cur_size = len(coll.database._engine._cache[coll.full_name])
+    assert cur_size <= 50
+    # Now decrease the limit.
+    # Note that even if we use the old object, the change is still propagated.
+    coll.with_options(storageEngine = {'mongitaDisk': {'cache': {'max': 25}}})
+
+    # The cache should already have shrunk
+    assert len(coll.database._engine._cache[coll.full_name]) < cur_size
+    assert len(coll.database._engine._cache[coll.full_name]) <= 25
+
+
 def test_negative(tmpdir):
     """Check we can't use negative cache values"""
     with pytest.raises(MongitaError):
