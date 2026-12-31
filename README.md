@@ -174,7 +174,7 @@ To limit the maximum size of the memory cache, specify a `mongitaDisk.cache.max`
 
 ```python
 from mongita import MongitaClientDisk
-db = MongitaClientDisk(PATH)
+db = MongitaClientDisk(PATH).db
 # Create a new collection, raises an Exception of the collection already exists.
 coll = db.create_collection('mongoose_collection', storageEngine = {
     'mongitaDisk': {
@@ -190,7 +190,7 @@ If the collection in question already exists (or if you're not sure if it exists
 
 ```python
 from mongita import MongitaClientDisk
-db = MongitaClientDisk(PATH)
+db = MongitaClientDisk(PATH).db
 # Fetch a collection, even if it does not exist yet.
 coll = db.get_collection('mongoose_collection', storageEngine = {
     'mongitaDisk': {
@@ -206,7 +206,7 @@ As does `mongita.Collection.with_options()`, which can be used to explicitly cha
 
 ```python
 from mongita import MongitaClientDisk
-db = MongitaClientDisk(PATH)
+db = MongitaClientDisk(PATH).db
 # Retrieve a collection
 coll = db.mongoose_collection
 # Get a clone, changing some settings.
@@ -224,6 +224,28 @@ coll2 = coll.with_options(storageEngine = {
 Note that although `with_options()` returns a new Collection object, all Collection objects referring to the same underlying collection with use the same cache settings, as the cache is managed internally by the underlying storage engine.
 
 
+Finally, `MongitaClientMemory` also supports cache limits. However, as the memory client does not persist documents outside of the memory cache, attempting to exceed the cache limit will instead result in an **exception**.
+
+```python
+from mongita import MongitaClientMemory
+db = MongitaClientMemory().db
+# Retrieve a collection
+coll = db.mongoose_collection
+coll = db.create_collection('mongoose_collection', storageEngine = {
+    'mongitaMemory': {
+        'cache': {
+            # Limit the memory cache for this collection to 100 documents.
+            'max': 100
+        }
+    }
+})
+
+# Insert too many docs.
+coll.insert_many([{'hello': 'world'}] * 200)
+# mongita.errors.MongitaError: Ending insert_many because of error
+```
+
+
 ### Data compression
 
 By default, documents and indexes stored in Mongita databases are serialised in the BSON format without explicit data compression. This can result in large on-disk file sizes, especially when inserting very large documents, or when inserting many documents with multiple indexes.
@@ -234,7 +256,7 @@ The data compression used for the body of the database and for the indexes can b
 
 ```python
 from mongita import MongitaClientDisk
-db = MongitaClientDisk(PATH)
+db = MongitaClientDisk(PATH).db
 coll = db.create_collection('mongoose_collection', storageEngine = {
     'mongitaDisk': {
         'compression': {
@@ -258,7 +280,7 @@ Note that there is no requirement to use the same compression algorithm for both
 
 ```python
 from mongita import MongitaClientDisk
-db = MongitaClientDisk(PATH)
+db = MongitaClientDisk(PATH).db
 coll = db.create_collection('mongoose_collection', storageEngine = {
     'mongitaDisk': {
         'compression': {
