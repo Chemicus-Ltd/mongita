@@ -3,6 +3,8 @@ import random
 from datetime import datetime
 import pytest
 import sys
+import tarfile
+from pathlib import Path
 
 from mongita import MongitaClientDisk, MongitaClientMemory
 from mongita.compression import get_compression
@@ -164,6 +166,20 @@ def multi_database(request, mongita_test_dir):
     assert not any(['_id' in d for d in TEST_DOCS])
     return client, coll, imr
 
+@pytest.fixture
+def existing_database(request, mongita_test_dir):
+    # Unpack the DB to our active location.
+    db_archive = request.param
+
+    with tarfile.open(db_archive, "r") as tar:
+        tar.extractall(mongita_test_dir)
+
+    client = MongitaClientDisk(mongita_test_dir)
+    coll = client.db.snake_hunter
+
+    return client, coll
+
+
 CLIENTS = [
     MongitaClientMemory,
     MongitaClientDisk
@@ -198,3 +214,5 @@ CLIENTS += [
         ['lzma', None],
     ]
 ]
+
+LEGACY_DBS = list((Path(__file__).parent / 'data/legacy').glob('*.tar.gz'))
