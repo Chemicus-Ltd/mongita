@@ -165,11 +165,49 @@ mongita.results.DeleteResult
 
     $slice
 
+
+### Cache eviction
+
+The on-disk Mongita client (`MongitaClientDisk`) maintains an in-memory cache of documents inserted and/or retrieved from each collection. The memory cache can greatly increase the performance of subsequent retrievals from the database, but by default has no maximum size. When inserting or fetching very large numbers of documents from a collection in a single session, the memory cache can hence grow to unhelpful sizes.
+
+To limit the maximum size of the memory cache, specify a `mongitaDisk.cache.max` value to the `mongita.Database.create_collection()` function:
+
+```python
+from mongita import MongitaClientDisk
+db = MongitaClientDisk(PATH)
+# Create a new collection, raises an Exception of the collection already exists.
+coll = db.create_collection(COLL_NAME, storageEngine = {
+    'mongitaDisk': {
+        'cache': {
+            # Limit the memory cache for this collection to 100 documents.
+            'max': 100
+        }
+    }
+})
+```
+
+If the collection in question already exists (or if you're not sure if it exists), the `mongita.Database.get_collection()` function also accepts cache options:
+
+```python
+from mongita import MongitaClientDisk
+db = MongitaClientDisk(PATH)
+# Fetch a collection, even if it does not exist yet.
+coll = db.create_collection(COLL_NAME, storageEngine = {
+    'mongitaDisk': {
+        'cache': {
+            # Limit the memory cache for this collection to 100 documents.
+            'max': 100
+        }
+    }
+})
+```
+
+
 ### Data compression
 
 By default, documents and indexes stored in Mongita databases are serialised in the BSON format without explicit data compression. This can result in large on-disk file sizes, especially when inserting very large documents, or when inserting many documents with multiple indexes.
 
-To reduce the on-disk file size of a mongita DB, you can apply data compression to individual collections using the `mongita.Database.create_collection()` function. `create_collection()` accepts a `storageEngine` argument of type `mongita.metadata.StorageEngineOptions` which controls various settings for the new collection, depending on the underlying storage engine used. In the case of `MongitaClientDisk` (under the `mongitaDisk` key), this includes compression options.
+To reduce the on-disk file size of a mongita DB, you can apply data compression to individual collections using the `mongita.Database.create_collection()` function. `create_collection()` accepts a `storageEngine` argument of type `mongita.metadata.StorageEngineOptions` which controls various settings for the new collection, depending on the underlying storage engine used. In the case of `MongitaClientDisk`, this includes compression options.
 
 The data compression used for the body of the database and for the indexes can be controlled separately, using the following syntax:
 
@@ -225,7 +263,6 @@ Mongita is an *excellent* project for open source contributors. There is a lot t
 - More testing. Try Mongita on a project and report any bugs. The unit tests are extensive but in-the-wild bugs are still possible.
 - Windows support. Mongita fails unit tests on Windows. Fixing these and integration testing the library would be very helpful.
 - SQLite engine. SQLite beats Mongita in most benchmarks. Having it as an engine would provide a fast persistent database which would be a little less than a perfect MongoDB reproduction.
-- Cache eviction. In the disk engine, cache is never evicted after it is read or written. This could cause issues when dealing with large databases.
 - More [update operators](https://docs.mongodb.com/manual/reference/operator/update/#id1). Currently, only $set and $inc are implemented.
 - More [query operators](https://docs.mongodb.com/manual/reference/operator/query/). Currently, only the "comparison operators" are implemented.
 - [find_one_and_...](https://pymongo.readthedocs.io/en/stable/api/pymongo/collection.html#pymongo.collection.Collection.find_one_and_replace) methods.
