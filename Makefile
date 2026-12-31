@@ -10,10 +10,7 @@ build:
 # have the coverage actually recorded before coverage combine.
 # For the record, this is horrid.
 test:
-	coverage run --concurrency=multiprocessing -m pytest tests/test_mongita.py -vx || exit 1
-	coverage run --concurrency=multiprocessing --append -m pytest tests/test_mongoengine.py -vx || exit 1
-	coverage run --concurrency=multiprocessing --append -m pytest tests/test_mongoengine_disk.py -vx || exit 1
-	coverage combine
+	coverage run -m pytest mongita -vx || exit 1
 	coverage report --include="mongita/*.py,mongitasync"
 	coverage html --include="mongita/*.py,mongitasync"
 

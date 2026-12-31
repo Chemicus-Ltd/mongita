@@ -57,10 +57,10 @@ pip3 install mongita
 
 ### Performance
 
-![Inserts and access](https://raw.githubusercontent.com/scottrogowski/mongita/master/assets/performance_comparison_inserts_and_access.svg)
-![Finds](https://raw.githubusercontent.com/scottrogowski/mongita/master/assets/performance_comparison_finds.svg)
-![Updates and deletes](https://raw.githubusercontent.com/scottrogowski/mongita/master/assets/performance_comparison_updates_and_deletes.svg)
-![Cold start](https://raw.githubusercontent.com/scottrogowski/mongita/master/assets/performance_comparison_cold_starts.svg)
+![Inserts and access](/assets/performance_comparison_inserts_and_access.svg)
+![Finds](/assets/performance_comparison_finds.svg)
+![Updates and deletes](/assets/performance_comparison_updates_and_deletes.svg)
+![Cold start](/assets/performance_comparison_cold_starts.svg)
 
 ### API
 

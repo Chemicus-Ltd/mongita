@@ -76,7 +76,7 @@ class SqliteWrapper():
         self.use_json = use_json
 
     def __getattr__(self, attr):
-        if self._sqlite_database_wrapper:
+        if self._sqlite_database_wrapper is not None:
             return self._sqlite_database_wrapper
         self._sqlite_database_wrapper = SqliteDatabaseWrapper(self.use_json)
         return self._sqlite_database_wrapper
@@ -94,7 +94,7 @@ class SqliteDatabaseWrapper():
         self.use_json = use_json
 
     def __getattr__(self, attr):
-        if self._sqlite_collection_wrapper:
+        if self._sqlite_collection_wrapper is not None:
             return self._sqlite_collection_wrapper
         if self.use_json:
             self._sqlite_collection_wrapper = SqliteCollectionWrapperJson()
@@ -384,6 +384,9 @@ def bm():
 
             if isinstance(cli, pymongo.MongoClient):
                 assert os.system('sudo systemctl restart mongod') == 0
+            
+            if isinstance(cli, SqliteWrapper):
+                cli.bm.bm.con.close()
             cli = cli_cls()
 
             with Timer(stats, "Retrieve all documents "):
@@ -393,6 +396,8 @@ def bm():
 
             if isinstance(cli, pymongo.MongoClient):
                 assert os.system('sudo systemctl restart mongod') == 0
+            if isinstance(cli, SqliteWrapper):
+                cli.bm.bm.con.close()
             cli = cli_cls()
 
             with Timer(stats, "Get 1000 docs by id "):
@@ -401,6 +406,8 @@ def bm():
 
             if isinstance(cli, pymongo.MongoClient):
                 assert os.system('sudo systemctl restart mongod') == 0
+            if isinstance(cli, SqliteWrapper):
+                cli.bm.bm.con.close()
             cli = cli_cls()
 
             with Timer(stats, "Find categorically (~3300 docs) "):
@@ -408,6 +415,8 @@ def bm():
 
             if isinstance(cli, pymongo.MongoClient):
                 assert os.system('sudo systemctl restart mongod') == 0
+            if isinstance(cli, SqliteWrapper):
+                cli.bm.bm.con.close()
             cli = cli_cls()
 
             with Timer(stats, "Find numerically (~3300 docs) "):
@@ -415,6 +424,8 @@ def bm():
 
             if isinstance(cli, pymongo.MongoClient):
                 assert os.system('sudo systemctl restart mongod') == 0
+            if isinstance(cli, SqliteWrapper):
+                cli.bm.bm.con.close()
             cli = cli_cls()
 
             with Timer(stats, "Update text field (~3300 docs x2) "):
