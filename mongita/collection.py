@@ -877,7 +877,7 @@ class Collection():
         if projection or not shallow:
             # Create a clone if we're using a projection map, or
             # if we've been explicitly asked to.
-            doc = copy.deepcopy(doc)
+            doc = deepcopy(doc)
 
         if projection:
             doc = Projection(projection).project(doc)
@@ -986,7 +986,7 @@ class Collection():
         for doc_id in gen:
             doc = self._engine.get_doc(self.full_name, doc_id)
             if projection or not shallow:
-                doc = copy.deepcopy(doc)
+                doc = deepcopy(doc)
 
             if projection:
                 doc = projection.project(doc)

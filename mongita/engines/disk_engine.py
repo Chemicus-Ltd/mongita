@@ -10,6 +10,7 @@ import bson
 from ..common import MetaStorageObject, secure_filename
 from .engine_common import Engine, EngineCache
 from ..compression import compress, decompress
+from ..options import get_option
 
 
 DISK_ENGINE_INCUMBENTS = {}
