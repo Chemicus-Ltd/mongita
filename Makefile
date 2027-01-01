@@ -21,4 +21,4 @@ loc_count:
 	pygount --format=summary mongita --suffix=py
 
 benchmark:
-	python3 benchmark_tests/benchmark.py
+	python3 mongita/benchmark/benchmark.py
