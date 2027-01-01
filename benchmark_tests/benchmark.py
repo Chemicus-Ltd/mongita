@@ -34,7 +34,8 @@ CLIENT_COLORS = {
 }
 
 
-def get_doc():
+def get_doc(index):
+    random.seed(index)
     return {
         '_id': str(bson.ObjectId()),
         'name': coolname.generate_slug(),
@@ -52,7 +53,7 @@ def get_doc():
 
 
 def get_docs(cnt):
-    return [get_doc() for _ in range(cnt)]
+    return [get_doc(index) for index in range(cnt)]
 
 
 def _to_sqlite_row(doc):
