@@ -144,6 +144,57 @@ def _doc_matches_agg(doc_v, query_ops):
     :returns: Whether the document value matches all query operators
     :rtype: bool
     """
+    for query_op, query_val in query_ops.items():
+        if query_op[0] != "$":
+            # Normal doc, check everything matches.
+            return doc_v == query_ops
+
+        elif query_op == '$eq':
+            if doc_v != query_val:
+                return False
+        elif query_op == '$ne':
+            if doc_v == query_val:
+                return False
+        elif query_op == '$in':
+            if not isinstance(query_val, (list, tuple, set)):
+                raise MongitaError("'$in' requires an iterable")
+            if not ((isinstance(doc_v, list) and _overlap(doc_v, query_val))
+                    or (doc_v in query_val)):
+                return False
+        elif query_op == '$nin':
+            if not isinstance(query_val, (list, tuple, set)):
+                raise MongitaError("'$nin' requires an iterable")
+            if (isinstance(doc_v, list) and _overlap(doc_v, query_val)) \
+                or (doc_v in query_val):
+                return False
+        elif query_op == '$lt':
+            try:
+                if doc_v >= query_val:
+                    return False
+            except TypeError:
+                return False
+        elif query_op == '$lte':
+            try:
+                if doc_v > query_val:
+                    return False
+            except TypeError:
+                return False
+        elif query_op == '$gt':
+            try:
+                if doc_v <= query_val:
+                    return False
+            except TypeError:
+                return False
+        elif query_op == '$gte':
+            try:
+                if doc_v < query_val:
+                    return False
+            except TypeError:
+                return False
+        # agg_k check is in _validate_filter
+    return True
+
+    
     if any(k.startswith('$') for k in query_ops.keys()):
         for query_op, query_val in query_ops.items():
             if query_op == '$eq':
