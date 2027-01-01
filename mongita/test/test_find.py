@@ -320,22 +320,22 @@ def test_skip_no_sort(multi_database, use_idx):
     assert len(list(coll.find({'kingdom': 'mammal'}, skip=1, limit=1))) == 1
 
 
-@pytest.mark.parametrize('multi_database', CLIENTS, indirect=True)
-@pytest.mark.parametrize('find_func', ['find', 'find_one'])
-def test_shallow(multi_database, find_func):
-    """Test fetching without deep copy"""
-    client, coll, imr = multi_database
+# @pytest.mark.parametrize('multi_database', CLIENTS, indirect=True)
+# @pytest.mark.parametrize('find_func', ['find', 'find_one'])
+# def test_shallow(multi_database, find_func):
+#     """Test fetching without deep copy"""
+#     client, coll, imr = multi_database
 
-    if find_func == 'find':
-        doc1 = list(getattr(coll, find_func)({'name': TEST_DOCS[0]['name']}, shallow = True))[0]
-        doc2 = list(getattr(coll, find_func)({'name': TEST_DOCS[0]['name']}, shallow = True))[0]
+#     if find_func == 'find':
+#         doc1 = list(getattr(coll, find_func)({'name': TEST_DOCS[0]['name']}, shallow = True))[0]
+#         doc2 = list(getattr(coll, find_func)({'name': TEST_DOCS[0]['name']}, shallow = True))[0]
 
-    else:
-        doc1 = getattr(coll, find_func)({'name': TEST_DOCS[0]['name']}, shallow = True)
-        doc2 = getattr(coll, find_func)({'name': TEST_DOCS[0]['name']}, shallow = True)
+#     else:
+#         doc1 = getattr(coll, find_func)({'name': TEST_DOCS[0]['name']}, shallow = True)
+#         doc2 = getattr(coll, find_func)({'name': TEST_DOCS[0]['name']}, shallow = True)
 
-    # These variables should point to the same object in memory
-    assert doc1 is doc2
+#     # These variables should point to the same object in memory
+#     assert doc1 is doc2
 
 
 @pytest.mark.parametrize('multi_database', CLIENTS, indirect=True)

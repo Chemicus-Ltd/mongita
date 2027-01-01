@@ -142,7 +142,7 @@ def get_client(client_class, pth, coll_options = None, get_coll = True):
         pytest.skip("zstd is not available before Python 3.14")
 
     if coll_options:
-        client.db.create_collection('snake_hunter', storageEngine = {'mongitaDisk': coll_options})
+        client.db.get_collection('snake_hunter', storageEngine = {'mongitaDisk': coll_options})
 
     if get_coll:
         coll = client.db.snake_hunter
@@ -194,7 +194,12 @@ def existing_database(request, mongita_test_dir):
 
 CLIENTS = [
     MongitaClientMemory,
-    MongitaClientDisk
+    MongitaClientDisk,
+    (MongitaClientCompressedDisk, {
+        'cache': {
+            'max': 0
+        }
+    })
 ]
 
 # Add compressed clients.

@@ -4,7 +4,7 @@ import shutil
 
 import pytest
 
-from mongita.test.util import TEST_DOCS, CLIENTS, empty_database, single_database, multi_database, get_client, mongita_test_dir
+from mongita.test.util import TEST_DOCS, CLIENTS, empty_database, single_database, multi_database, get_client, mongita_test_dir, MongitaClientMemory
 
 
 @pytest.mark.parametrize("client_class", CLIENTS)
@@ -16,8 +16,7 @@ def test_no_leak(client_class, tmpdir):
         shutil.rmtree(tmpdir)
         assert not os.path.exists(tmpdir)
         tmpdir.mkdir()
-        client, _ = get_client(client_class, tmpdir)
-        coll = client.db.snake_hunter
+        client, coll = get_client(client_class, tmpdir)
         return client, coll
 
     def docs_eq(doc_a, doc_b):
@@ -87,6 +86,20 @@ def test_no_leak(client_class, tmpdir):
         '$push': {'continents': 'test'}})
     assert umr.modified_count == 6
     assert docs_eq(test_docs[0], TEST_DOCS[0])
+
+    # test cold start
+    if client_class != MongitaClientMemory:
+        client, coll = fresh_coll()
+        test_docs = copy.deepcopy(TEST_DOCS[:6])
+        coll.insert_many(test_docs)
+        client.close()
+        del client
+        client, coll = get_client(client_class, tmpdir)
+        db_doc = coll.find_one({})
+        assert docs_eq(db_doc, TEST_DOCS[0])
+        mod_doc_local(db_doc)
+        db_doc_2 = coll.find_one({})
+        assert docs_eq(db_doc_2, TEST_DOCS[0])
 
 
 def check_leak(coll):
