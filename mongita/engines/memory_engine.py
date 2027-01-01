@@ -1,4 +1,3 @@
-import collections
 import itertools
 import threading
 from sys import intern as itrn
@@ -73,5 +72,5 @@ class MemoryEngine(Engine):
         pass
 
     def close(self):
-        self._cache = collections.defaultdict(dict)
+        self._cache = EngineCache(engine = self, raise_on_limit = True)
         self._metadata = {}

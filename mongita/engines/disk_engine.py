@@ -8,9 +8,8 @@ from sys import intern as itrn
 import bson
 
 from ..common import MetaStorageObject, secure_filename
-from .engine_common import Engine, EngineCache, CollectionCache
+from .engine_common import Engine, EngineCache
 from ..compression import compress, decompress
-from ..metadata import get_option, set_option, MongitaOptions
 
 
 DISK_ENGINE_INCUMBENTS = {}

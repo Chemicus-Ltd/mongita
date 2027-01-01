@@ -18,6 +18,7 @@ from .write_concern import WriteConcern
 from .projection import Projection
 from .metadata import _DEFAULT_CollectionMetadata as _DEFAULT_METADATA, merge_metadata
 from .options import StorageEngineOptions
+from .util import deepcopy
 
 
 _SUPPORTED_FILTER_OPERATORS = ('$in', '$eq', '$gt', '$gte', '$lt', '$lte', '$ne', '$nin')
@@ -754,7 +755,7 @@ class Collection():
         :rtype: results.InsertOneResult
         """
         _validate_doc(document)
-        document = copy.deepcopy(document)
+        document = deepcopy(document)
         document['_id'] = document.get('_id') or bson.ObjectId()
         self.__create()
         with self._engine.lock:
@@ -778,7 +779,7 @@ class Collection():
         ready_docs = []
         for doc in documents:
             _validate_doc(doc)
-            doc = copy.deepcopy(doc)
+            doc = deepcopy(doc)
             doc['_id'] = doc.get('_id') or bson.ObjectId()
             ready_docs.append(doc)
         self.__create()
@@ -817,7 +818,7 @@ class Collection():
         _validate_doc(replacement)
         self.__create()
 
-        replacement = copy.deepcopy(replacement)
+        replacement = deepcopy(replacement)
 
         with self._engine.lock:
             doc_id = self.__find_one_id(filter, upsert=upsert)
