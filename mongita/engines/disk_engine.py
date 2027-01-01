@@ -87,7 +87,6 @@ class DiskEngine(Engine):
         return False
 
     def get_doc(self, collection, doc_id, *, shallow = False):
-        shallow = True
         doc_id = str(doc_id)
         try:
             # Copy the object from the cache, so we don't accidentally modify it.

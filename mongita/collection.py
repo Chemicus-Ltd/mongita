@@ -872,7 +872,8 @@ class Collection():
         if not doc_id:
             return None
         
-        doc = self._engine.get_doc(self.full_name, doc_id, shallow=False)
+        doc = self._engine.get_doc(self.full_name, doc_id)
+        #doc = deepcopy(doc)
 
         if projection:
             doc = Projection(projection).project(doc)
@@ -978,8 +979,8 @@ class Collection():
         projection = Projection(projection) if projection else None
     
         for doc_id in gen:
-            doc = self._engine.get_doc(self.full_name, doc_id, shallow=False)
-
+            doc = self._engine.get_doc(self.full_name, doc_id)
+            #doc = deepcopy(doc)
             if projection:
                 doc = projection.project(doc)
             

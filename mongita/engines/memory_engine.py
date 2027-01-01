@@ -33,7 +33,7 @@ class MemoryEngine(Engine):
             self._cache[itrn(collection)][itrn(doc_id)] = doc
         return True
 
-    def get_doc(self, collection, doc_id, *, shallow = True):
+    def get_doc(self, collection, doc_id, *, shallow = False):
         obj = self._cache[collection].get(str(doc_id))
         if self._strict and obj:
             return bson.decode(obj)
