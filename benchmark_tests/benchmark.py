@@ -225,21 +225,21 @@ def test_write_open_file_bson(insert_docs):
     with open('/tmp/10kdocs.bson', 'wb') as f:
         start_write_10k = time.perf_counter()
         f.write(bson.encode({'docs': insert_docs}))
-    print("Wrote 10k docs in %.3f (bson)" % (time.perf_counter() - start_write_10k))
+    print("Wrote 100k docs in %.3f (bson)" % (time.perf_counter() - start_write_10k))
 
 
 def test_write_open_file_json(insert_docs):
     with open('/tmp/10kdocs.json', 'w') as f:
         start_write_10k = time.perf_counter()
         f.write(json.dumps({'docs': insert_docs}))
-    print("Wrote 10k docs in %.3f (json)" % (time.perf_counter() - start_write_10k))
+    print("Wrote 100k docs in %.3f (json)" % (time.perf_counter() - start_write_10k))
 
 
 def test_write_open_file_msgpack(insert_docs):
     with open('docs.msgpack', 'wb') as f:
         start_write_10k = time.perf_counter()
         f.write(msgpack.dumps({'docs': insert_docs}))
-    print("Wrote 10k docs in %.3f (msgpack)" % (time.perf_counter() - start_write_10k))
+    print("Wrote 100k docs in %.3f (msgpack)" % (time.perf_counter() - start_write_10k))
 
 
 def test_write_individual_docs(insert_docs):
@@ -249,7 +249,7 @@ def test_write_individual_docs(insert_docs):
     for doc in insert_docs:
         with open(f'/tmp/docs/{doc["name"]}.bson', 'wb') as f:
             f.write(bson.encode(doc))
-    print("Wrote 10k docs individually in %.3f" % (time.perf_counter() - start_write_10k))
+    print("Wrote 100k docs individually in %.3f" % (time.perf_counter() - start_write_10k))
 
 
 def test_write_append_docs(insert_docs):
@@ -308,10 +308,11 @@ class Timer:
 
 
 def bm():
-    print("Generating 10,000 random docs (about 1KB each)...")
-    insert_docs = get_docs(10000)
+    sample_size = 100000
+    print("Generating {} random docs (about 1KB each)...".format(sample_size))
+    insert_docs = get_docs(sample_size)
     insert_doc_ids = [str(d['_id']) for d in insert_docs]
-    avg_len = sum(len(bson.encode(doc)) for doc in insert_docs) / 10000
+    avg_len = sum(len(bson.encode(doc)) for doc in insert_docs) / sample_size
     print("Got docs. Average bson length=%.3f" % avg_len)
     print()
 
@@ -344,36 +345,36 @@ def bm():
         except:
             print("Could not drop database for %s" % cli)
 
-        with Timer(stats, "Insert 10k"):
+        with Timer(stats, "Insert {}".format(sample_size)):
             cli.bm.bm.insert_many(insert_docs)
 
         with Timer(stats, "Retrieve all documents"):
             retrieved_docs = list(cli.bm.bm.find({}))
         assert len(retrieved_docs) == len(insert_docs)
 
-        with Timer(stats, "Get 1000 docs by id"):
+        with Timer(stats, "Get 10,000 docs by id"):
             list(cli.bm.bm.find_one({'_id': _id})
-                 for _id in random.sample(insert_doc_ids, 1000))
+                 for _id in random.sample(insert_doc_ids, 10000))
 
-        with Timer(stats, "Find categorically (~3300 docs)"):
+        with Timer(stats, "Find categorically (~33,000 docs)"):
             list(cli.bm.bm.find({'city': 'Reno'}))
 
-        with Timer(stats, "Find numerically (~3300 docs)"):
+        with Timer(stats, "Find numerically (~33,000 docs)"):
             list(cli.bm.bm.find({'percent': {'$lt': .33}}))
 
         if 'JSON1' not in cli_name:
             cli.bm.bm.create_index('city')
             cli.bm.bm.create_index('percent')
 
-            with Timer(stats, "Find categorically (~3300 docs) (indexed)"):
+            with Timer(stats, "Find categorically (~33,000 docs) (indexed)"):
                 list(cli.bm.bm.find({'city': 'Reno'}))
 
-            with Timer(stats, "Find numerically (~3300 docs) (indexed)"):
+            with Timer(stats, "Find numerically (~33,000 docs) (indexed)"):
                 list(cli.bm.bm.find({'percent': {'$lt': .33}}))
 
         # TODO updating is the one thing that is embarassingly slow.
         # need to find optimizations in it
-        with Timer(stats, "Update text field (~3300 docs x2) (indexed)"):
+        with Timer(stats, "Update text field (~33,000 docs x2) (indexed)"):
             assert cli.bm.bm.update_many(
                 {'city': 'Reno'},
                 {'$set': {'content': ' '.join(lorem.paragraph() for _ in range(1))}})
@@ -401,9 +402,9 @@ def bm():
                 cli.bm.bm.con.close()
             cli = cli_cls()
 
-            with Timer(stats, "Get 1000 docs by id "):
+            with Timer(stats, "Get 10,000 docs by id "):
                 list(cli.bm.bm.find_one({'_id': _id})
-                     for _id in random.sample(insert_doc_ids, 1000))
+                     for _id in random.sample(insert_doc_ids, 10000))
 
             if isinstance(cli, pymongo.MongoClient):
                 assert os.system('sudo systemctl restart mongod') == 0
@@ -411,7 +412,7 @@ def bm():
                 cli.bm.bm.con.close()
             cli = cli_cls()
 
-            with Timer(stats, "Find categorically (~3300 docs) "):
+            with Timer(stats, "Find categorically (~33,000 docs) "):
                 list(cli.bm.bm.find({'city': 'Reno'}))
 
             if isinstance(cli, pymongo.MongoClient):
@@ -420,7 +421,7 @@ def bm():
                 cli.bm.bm.con.close()
             cli = cli_cls()
 
-            with Timer(stats, "Find numerically (~3300 docs) "):
+            with Timer(stats, "Find numerically (~33,000 docs) "):
                 list(cli.bm.bm.find({'percent': {'$lt': .33}}))
 
             if isinstance(cli, pymongo.MongoClient):
@@ -429,7 +430,7 @@ def bm():
                 cli.bm.bm.con.close()
             cli = cli_cls()
 
-            with Timer(stats, "Update text field (~3300 docs x2) "):
+            with Timer(stats, "Update text field (~33,000 docs x2) "):
                 assert cli.bm.bm.update_many(
                     {'city': 'Reno'},
                     {'$set': {'content': ' '.join(lorem.paragraph() for _ in range(1))}})
