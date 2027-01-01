@@ -20,8 +20,12 @@ def deepcopy(value):
     elif isinstance(value, dict):
         new_value = {key: deepcopy(item) if not isinstance(item, PRIMITIVES) else item for key, item in value.items()}
 
-    elif isinstance(value, (datetime.date, datetime.datetime, bson.ObjectId)):
-        new_value = copy.copy(value)
+    elif isinstance(value, (datetime.date, datetime.datetime)):
+        # Immutable
+        new_value = value
+
+    elif isinstance(value, bson.ObjectId):
+        new_value = bson.ObjectId(value)
 
     elif not isinstance(value, PRIMITIVES):
         new_value = copy.deepcopy(value)
