@@ -36,14 +36,13 @@ class Cursor():
                      'session', 'where']
     DEPRECATED = ['count', 'max_scan']
 
-    def __init__(self, _find, filter, sort, limit, skip, *, projection=None, shallow=False):
+    def __init__(self, _find, filter, sort, limit, skip, *, projection=None):
         self._find = _find
         self._filter = filter
         self._sort = sort or []
         self._limit = limit or None
         self._skip = skip or None
         self._cursor = None
-        self._shallow = shallow
         self._projection = projection
 
     def __getattr__(self, attr):
@@ -72,8 +71,7 @@ class Cursor():
             return self._cursor
         self._cursor = self._find(filter=self._filter, sort=self._sort,
                                   limit=self._limit, skip=self._skip,
-                                  projection = self._projection, 
-                                  shallow=self._shallow)
+                                  projection = self._projection)
         return self._cursor
 
     @support_alert

@@ -18,6 +18,7 @@ from .write_concern import WriteConcern
 from .projection import Projection
 from .metadata import _DEFAULT_CollectionMetadata as _DEFAULT_METADATA, merge_metadata
 from .options import StorageEngineOptions
+from .util import deepcopy
 
 
 _SUPPORTED_FILTER_OPERATORS = ('$in', '$eq', '$gt', '$gte', '$lt', '$lte', '$ne', '$nin')
@@ -754,7 +755,7 @@ class Collection():
         :rtype: results.InsertOneResult
         """
         _validate_doc(document)
-        document = copy.deepcopy(document)
+        document = deepcopy(document)
         document['_id'] = document.get('_id') or bson.ObjectId()
         self.__create()
         with self._engine.lock:
@@ -778,7 +779,7 @@ class Collection():
         ready_docs = []
         for doc in documents:
             _validate_doc(doc)
-            doc = copy.deepcopy(doc)
+            doc = deepcopy(doc)
             doc['_id'] = doc.get('_id') or bson.ObjectId()
             ready_docs.append(doc)
         self.__create()
@@ -817,7 +818,7 @@ class Collection():
         _validate_doc(replacement)
         self.__create()
 
-        replacement = copy.deepcopy(replacement)
+        replacement = deepcopy(replacement)
 
         with self._engine.lock:
             doc_id = self.__find_one_id(filter, upsert=upsert)
@@ -858,7 +859,7 @@ class Collection():
         except StopIteration:
             return None
 
-    def __find_one(self, filter, sort, skip, *, projection=None, shallow=False):
+    def __find_one(self, filter, sort, skip, *, projection=None):
         """
         Given the filter, return a single doc or None.
 
@@ -871,12 +872,7 @@ class Collection():
         if not doc_id:
             return None
         
-        doc = self._engine.get_doc(self.full_name, doc_id)
-
-        if projection or not shallow:
-            # Create a clone if we're using a projection map, or
-            # if we've been explicitly asked to.
-            doc = copy.deepcopy(doc)
+        doc = self._engine.get_doc(self.full_name, doc_id, shallow=False)
 
         if projection:
             doc = Projection(projection).project(doc)
@@ -924,7 +920,7 @@ class Collection():
         if sort:
             docs_to_return = []
             for doc_id in doc_ids:
-                doc = self._engine.get_doc(self.full_name, doc_id)
+                doc = self._engine.get_doc(self.full_name, doc_id, shallow = True)
                 if _doc_matches_slow_filters(doc, slow_filters):
                     docs_to_return.append(doc)
             _sort_docs(docs_to_return, sort)
@@ -950,7 +946,7 @@ class Collection():
 
         if limit is None:
             for doc_id in doc_ids:
-                doc = self._engine.get_doc(self.full_name, doc_id)
+                doc = self._engine.get_doc(self.full_name, doc_id, shallow = True)
                 if doc and _doc_matches_slow_filters(doc, slow_filters):
                     yield doc['_id']
             return
@@ -958,14 +954,14 @@ class Collection():
         warnings.warn("'limit' specified without 'sort', this query may return documents in an inconsistent order")
         i = 0
         for doc_id in doc_ids:
-            doc = self._engine.get_doc(self.full_name, doc_id)
+            doc = self._engine.get_doc(self.full_name, doc_id, shallow = True)
             if _doc_matches_slow_filters(doc, slow_filters):
                 yield doc['_id']
                 i += 1
                 if i == limit:
                     return
 
-    def __find(self, filter, sort=None, limit=None, skip=None, metadata=None, *, projection=None, shallow=False):
+    def __find(self, filter, sort=None, limit=None, skip=None, metadata=None, *, projection=None):
         """
         Given a filter, find all docs that match this filter.
         This method returns a generator.
@@ -975,7 +971,6 @@ class Collection():
         :param limit int|None:
         :param skip int|None:
         :param metadata dict|None:
-        :param shallow bool: If True, documents will not be cloned before being returned.
         :rtype: Generator(list[dict])
         """
         gen = self.__find_ids(filter, sort, limit, skip, metadata=metadata)
@@ -983,9 +978,7 @@ class Collection():
         projection = Projection(projection) if projection else None
     
         for doc_id in gen:
-            doc = self._engine.get_doc(self.full_name, doc_id)
-            if projection or not shallow:
-                doc = copy.deepcopy(doc)
+            doc = self._engine.get_doc(self.full_name, doc_id, shallow=False)
 
             if projection:
                 doc = projection.project(doc)
@@ -993,7 +986,7 @@ class Collection():
             yield doc
 
     @support_alert
-    def find_one(self, filter=None, sort=None, skip=None, *, projection=None, shallow=False):
+    def find_one(self, filter=None, sort=None, skip=None, *, projection=None):
         """
         Return the first matching document.
 
@@ -1008,10 +1001,10 @@ class Collection():
 
         if sort is not None:
             sort = _validate_sort(sort)
-        return self.__find_one(filter, sort, skip, projection=projection, shallow=shallow)
+        return self.__find_one(filter, sort, skip, projection=projection)
 
     @support_alert
-    def find(self, filter=None, sort=None, limit=None, skip=None, *, projection=None, shallow=False):
+    def find(self, filter=None, sort=None, limit=None, skip=None, *, projection=None):
         """
         Return a cursor of all matching documents.
 
@@ -1019,7 +1012,6 @@ class Collection():
         :param sort list[(key, direction)]|None:
         :param limit int|None:
         :param skip int|None:
-        :param shallow bool: If True, documents will not be cloned before being returned.
         :rtype: cursor.Cursor
         """
 
@@ -1038,7 +1030,7 @@ class Collection():
             if skip < 0:
                 raise ValueError('Skip must be >=0')
 
-        return Cursor(self.__find, filter, sort, limit, skip, projection=projection, shallow=shallow)
+        return Cursor(self.__find, filter, sort, limit, skip, projection=projection)
 
     def __update_doc(self, doc_id, update):
         """
@@ -1049,7 +1041,7 @@ class Collection():
         :param update dict:
         :rtype: dict
         """
-        doc = self._engine.get_doc(self.full_name, doc_id)
+        doc = self._engine.get_doc(self.full_name, doc_id, shallow=True)
         for update_op, update_op_dict in update.items():
             _update_item_in_doc(update_op, update_op_dict, doc)
         assert self._engine.put_doc(self.full_name, doc)
@@ -1269,7 +1261,7 @@ class Collection():
 
         with self._engine.lock:
             metadata = self.__get_metadata()
-            _update_idx_doc_with_new_documents(self.__find({}, metadata=metadata, shallow=True),
+            _update_idx_doc_with_new_documents(self.__find({}, metadata=metadata),
                                                new_idx_doc)
             metadata['indexes'][idx_name] = new_idx_doc
             assert self._engine.put_metadata(self._base_location, metadata)

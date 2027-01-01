@@ -6,6 +6,7 @@ import bson
 
 from ..common import MetaStorageObject
 from .engine_common import Engine, EngineCache
+from ..util import deepcopy
 
 
 class MemoryEngine(Engine):
@@ -32,11 +33,12 @@ class MemoryEngine(Engine):
             self._cache[itrn(collection)][itrn(doc_id)] = doc
         return True
 
-    def get_doc(self, collection, doc_id):
+    def get_doc(self, collection, doc_id, *, shallow = True):
         obj = self._cache[collection].get(str(doc_id))
         if self._strict and obj:
             return bson.decode(obj)
-        return obj
+        else:
+            return obj if shallow else deepcopy(obj)
 
     def doc_exists(self, collection, doc_id):
         return str(doc_id) in self._cache[collection]
@@ -73,5 +75,5 @@ class MemoryEngine(Engine):
         pass
 
     def close(self):
-        self._cache = collections.defaultdict(dict)
+        self._cache = EngineCache(engine = self, raise_on_limit = True)
         self._metadata = {}

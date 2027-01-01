@@ -11,6 +11,7 @@ from ..common import MetaStorageObject, secure_filename
 from .engine_common import Engine, EngineCache, CollectionCache
 from ..compression import compress, decompress
 from ..metadata import get_option, set_option, MongitaOptions
+from ..util import deepcopy
 
 
 DISK_ENGINE_INCUMBENTS = {}
@@ -85,10 +86,13 @@ class DiskEngine(Engine):
             return True
         return False
 
-    def get_doc(self, collection, doc_id):
+    def get_doc(self, collection, doc_id, *, shallow = False):
+        shallow = True
         doc_id = str(doc_id)
         try:
-            return self._cache[itrn(collection)][itrn(doc_id)]
+            # Copy the object from the cache, so we don't accidentally modify it.
+            doc = self._cache[itrn(collection)][itrn(doc_id)]
+            return doc if shallow else deepcopy(doc)
         except KeyError:
             pass
 
@@ -111,7 +115,7 @@ class DiskEngine(Engine):
             del doc_data
 
         self._cache[itrn(collection)][itrn(doc_id)] = doc
-        return doc
+        return doc if shallow else deepcopy(doc)
 
     def put_doc(self, collection, doc, no_overwrite=False):
         doc_id = str(doc['_id'])

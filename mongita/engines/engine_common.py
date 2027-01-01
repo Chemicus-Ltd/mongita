@@ -20,7 +20,7 @@ class CollectionCache(dict):
     @classmethod
     def from_current(self, current: dict = None, max_len: int = None, max_size: int = None, raise_on_limit = None):
         """"""
-        if not max_len and not max_size:
+        if max_len is None and max_size is None:
             # No limit, a dict will do fine.
             new_cache = dict(current) if current else {}
         
@@ -72,7 +72,7 @@ class CollectionCache(dict):
                     raise OperationFailure("Cannot insert doc; the internal memory cache is full")
 
                 # We've grown too large, shrink back down.
-                while (len(self) * 1.1) > self.max_len:
+                while (len(self) * 1.1) > self.max_len and len(self) > 0:
                     del self[next(iter(self))]
 
 
@@ -121,7 +121,7 @@ class Engine(abc.ABC):
         """
 
     @abc.abstractmethod
-    def get_doc(self, location):
+    def get_doc(self, collection, doc_id, *, shallow = True):
         """
         :param location Location: Location obj
         :rtype: dict
