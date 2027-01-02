@@ -155,6 +155,8 @@ class DiskEngine(Engine):
                 self._file_attrs[collection]['spare_bytes'] += spare_bytes
                 self._file_attrs[collection]['total_bytes'] -= spare_bytes
                 return True
+        
+        # Careful, the old doc doesn't get deleted...
         fh.seek(0, 2)
         pos = fh.tell()
         fh.write(encoded_doc)
